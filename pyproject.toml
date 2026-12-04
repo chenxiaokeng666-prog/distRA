@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "distra"
+version = "0.2.0"
+description = "Spatial, non-recursive OS kernel, filesystem interface, and MCP server for humans and AI agents."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Muhammed Samil Albayrak", email = "muhammed.samil.albayrak@gmail.com" }
+]
+keywords = ["os", "spatial-filesystem", "mcp", "ai-agents", "ontology"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+
+[project.scripts]
+distra = "distra.shell:main"
+distra-mcp = "distra.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["distra*"]

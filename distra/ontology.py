@@ -71,6 +71,15 @@ def allowed_children(parent_type: NodeType | None) -> tuple[NodeType, ...]:
     )
 
 
+class Role(StrEnum):
+    """Spatial sovereignty and permission roles in distRA."""
+
+    EGEMEN = "egemen"          # Full sovereignty (beylik/arazi root)
+    SAHIP = "sahip"            # Owner of a bina, kat, or oda
+    ESYA_SAHIBI = "esya_sahibi"  # Owner of a masa or dolap inside a room
+    ZIYARETCI = "ziyaretci"    # Read/participate visitor access
+
+
 class OntologyError(ValueError):
     """Raised when an operation violates distRA spatial containment rules."""
 

@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from .kernel import DistraKernel, KernelError, Node
-from .ontology import NodeType, OntologyError
+from .mcp_server import DistraMCPServer
+from .ontology import NodeType, OntologyError, Role
 
 
 DEFAULT_ROOT = os.environ.get("DISTRA_ROOT", "./distra_world")
@@ -515,13 +516,39 @@ def build_parser() -> argparse.ArgumentParser:
     al_p = sub.add_parser("allowed", help="Belirtilen konumda oluşturulabilecek türleri listele")
     al_p.add_argument("path", nargs="?", default="/")
 
+    # grant
+    gr_p = sub.add_parser("grant", help="Bir düğüm üzerinde aktöre rol/yetki ver")
+    gr_p.add_argument("node_path")
+    gr_p.add_argument("target_actor")
+    gr_p.add_argument("role", choices=[r.value for r in Role])
+
+    # audit
+    au_p = sub.add_parser("audit", help="Son denetim kayıtlarını listele")
+    au_p.add_argument("--limit", type=int, default=30)
+
+    # say (room board)
+    say_p = sub.add_parser("say", help="Oda panosuna not veya görev bırak")
+    say_p.add_argument("oda_path")
+    say_p.add_argument("content")
+    say_p.add_argument("--type", dest="msg_kind", choices=("note", "task", "done"), default="note")
+
+    # board
+    bd_p = sub.add_parser("board", help="Oda panosundaki mesaj ve görevleri oku")
+    bd_p.add_argument("oda_path")
+    bd_p.add_argument("--limit", type=int, default=50)
+
+    # mcp
+    sub.add_parser("mcp", help="AI ajanlar için stdio MCP sunucusunu başlat")
+
+    parser.add_argument("--strict", action="store_true", help="Zorunlu yetki kontrolünü (ACL) etkinleştir")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    kernel = DistraKernel(Path(args.root))
+    kernel = DistraKernel(Path(args.root), strict_acl=args.strict)
 
     if args.command is None or args.command == "shell":
         start_path = getattr(args, "path", None)
@@ -654,6 +681,55 @@ def main(argv: list[str] | None = None) -> int:
                 _print_json({"path": args.path, "allowed": allowed})
             else:
                 print(", ".join(allowed) if allowed else "(yok)")
+            return 0
+
+        if args.command == "grant":
+            node = kernel.resolve_path(args.node_path)
+            grant = kernel.grant_access(
+                node.id, args.target_actor, Role(args.role), by_actor=args.actor
+            )
+            if args.json:
+                _print_json(grant.to_dict())
+            else:
+                print(f"Yetki verildi: {grant.actor} -> {grant.role.value} ({node.name})")
+            return 0
+
+        if args.command == "audit":
+            entries = kernel.list_audit_log(limit=args.limit)
+            if args.json:
+                _print_json([e.to_dict() for e in entries])
+            else:
+                for e in entries:
+                    print(f"[{e.timestamp}] {e.actor}: {e.action} ({e.details})")
+            return 0
+
+        if args.command == "say":
+            oda = kernel.resolve_path(args.oda_path)
+            msg = kernel.post_room_message(
+                oda.id,
+                actor=args.actor,
+                actor_kind=args.kind,
+                kind=args.msg_kind,
+                content=args.content,
+            )
+            if args.json:
+                _print_json(msg.to_dict())
+            else:
+                print(f"Panoya yazıldı [{msg.kind}]: {msg.content}")
+            return 0
+
+        if args.command == "board":
+            oda = kernel.resolve_path(args.oda_path)
+            msgs = kernel.list_room_messages(oda.id, limit=args.limit)
+            if args.json:
+                _print_json([m.to_dict() for m in msgs])
+            else:
+                for m in msgs:
+                    print(f"[{m.created_at}] {m.actor} ({m.actor_kind}) [{m.kind}]: {m.content}")
+            return 0
+
+        if args.command == "mcp":
+            DistraMCPServer(kernel).serve_stdio()
             return 0
 
     except (KernelError, OntologyError) as exc:

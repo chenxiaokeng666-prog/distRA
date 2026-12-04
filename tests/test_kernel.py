@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from distra.kernel import DistraKernel, KernelError
-from distra.ontology import NodeType, OntologyError
+from distra.kernel import DistraKernel, KernelError, PermissionDeniedError
+from distra.ontology import NodeType, OntologyError, Role
 from distra.shell import main as cli_main
 
 
@@ -142,6 +142,41 @@ class TestDistraKernel(unittest.TestCase):
             create_main_desk=False,
         )
         self.assertEqual(self.kernel.list_children(empty_room.id), [])
+
+    def test_strict_acl_grants_esya_sahipligi_and_crown_transfer(self) -> None:
+        strict_root = self.root / "strict_world"
+        sk = DistraKernel(strict_root, strict_acl=True)
+        w = sk.bootstrap_world(
+            ulke="turkiye",
+            arazi="disk0",
+            beylik="anadolu",
+            egemen="hakan",
+            saray="saray",
+            kat="kat-1",
+            oda="ana-oda",
+        )
+        oda = w["oda"]
+        beylik = w["beylik"]
+
+        # Ziyaretçi odada masa atamaz
+        sk.grant_access(oda.id, "misafir", Role.ZIYARETCI, by_actor="hakan")
+        with self.assertRaises(PermissionDeniedError):
+            sk.create_node(NodeType.MASA, "kacak-masa", owner="misafir", parent_id=oda.id)
+
+        # Eşya sahibi kendi masasının sahibidir ama odayı silemez
+        ozel_masa = sk.create_node(NodeType.MASA, "ozel-masa", owner="hakan", parent_id=oda.id)
+        sk.grant_access(ozel_masa.id, "uzman", Role.ESYA_SAHIBI, by_actor="hakan")
+        dosya = sk.create_node(NodeType.DOSYA, "rapor", owner="uzman", parent_id=ozel_masa.id)
+        self.assertEqual(dosya.owner, "uzman")
+
+        with self.assertRaises(PermissionDeniedError):
+            sk.delete_node(oda.id, actor="uzman")
+
+        # Taç devri
+        updated_beylik = sk.transfer_crown(beylik.id, "yeni-egemen", by_actor="hakan")
+        self.assertEqual(updated_beylik.owner, "yeni-egemen")
+        self.assertEqual(sk.effective_role("yeni-egemen", beylik.id), Role.EGEMEN)
+        self.assertGreater(len(sk.list_audit_log()), 0)
 
     def test_single_saray_per_beylik_but_multiple_bina(self) -> None:
         beylik = self.world["beylik"]

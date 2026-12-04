@@ -38,12 +38,28 @@ Kabuk içinde örnek komutlar:
 - `kimler` / `who` — Odadaki aktif insan ve AI ajanları gör
 - `ulke_degistir /turkiye/disk0 amerika` — Araziyi başka ülkeye taşı
 
-## AI Ajanlar İçin CLI (`--json`)
+## AI Ajanlar İçin CLI (`--json`) ve MCP Sunucusu
 
+CLI üzerinden:
 ```bash
 ./bin/distra --root ./distra_world --actor ajan-1 --kind agent --json \
   join /turkiye/disk0/ana-beylik/saray/kat-1/ana-oda --masa ajan-1-masasi --create-masa
 ```
+
+**Model Context Protocol (MCP)** destekli herhangi bir AI ajanı (Antigravity, Claude, Cursor, Codex vb.) doğrudan `distRA`'ya bağlamak için:
+```json
+{
+  "mcpServers": {
+    "distra": {
+      "command": "/home/fedg/İndirilenler/distRA/bin/distra-mcp",
+      "env": {
+        "DISTRA_ROOT": "/home/fedg/İndirilenler/distRA/distra_world"
+      }
+    }
+  }
+}
+```
+MCP araçları: `distra_ls`, `distra_allowed`, `distra_join_room`, `distra_who`, `distra_create`, `distra_write_evrak`, `distra_read_evrak`, `distra_post_board`, `distra_read_board`, `distra_grant`, `distra_audit`.
 
 ## Testler
 

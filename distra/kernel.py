@@ -11,11 +11,83 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
-from .ontology import NodeType, OntologyError, allowed_children, validate_containment
+from .ontology import NodeType, OntologyError, Role, allowed_children, validate_containment
 
 
 class KernelError(RuntimeError):
     """Raised when a kernel-level invariant or lookup fails."""
+
+
+class PermissionDeniedError(KernelError):
+    """Raised when an actor lacks required spatial sovereignty or grant."""
+
+
+@dataclass(frozen=True, slots=True)
+class Grant:
+    """Explicit role grant on a spatial node for an actor."""
+
+    id: str
+    node_id: str
+    actor: str
+    role: Role
+    granted_by: str
+    created_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "node_id": self.node_id,
+            "actor": self.actor,
+            "role": self.role.value,
+            "granted_by": self.granted_by,
+            "created_at": self.created_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEntry:
+    """Immutable audit log record."""
+
+    id: int
+    timestamp: str
+    actor: str
+    action: str
+    target_id: str | None
+    details: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "timestamp": self.timestamp,
+            "actor": self.actor,
+            "action": self.action,
+            "target_id": self.target_id,
+            "details": self.details,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class RoomMessage:
+    """A note or task posted on a room's shared board for humans and AI agents."""
+
+    id: str
+    oda_id: str
+    actor: str
+    actor_kind: str
+    kind: str
+    content: str
+    created_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "oda_id": self.oda_id,
+            "actor": self.actor,
+            "actor_kind": self.actor_kind,
+            "kind": self.kind,
+            "content": self.content,
+            "created_at": self.created_at,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,8 +172,9 @@ def _row_to_session(row: sqlite3.Row) -> Session:
 class DistraKernel:
     """Core distRA engine managing the flat storage, spatial nodes, and sessions."""
 
-    def __init__(self, root_dir: str | Path) -> None:
+    def __init__(self, root_dir: str | Path, *, strict_acl: bool = False) -> None:
         self.root_dir = Path(root_dir).expanduser().resolve()
+        self.strict_acl = strict_acl
         self.evrak_dir = self.root_dir / "evrak_store"
         self.db_path = self.root_dir / "registry.db"
         self.root_dir.mkdir(parents=True, exist_ok=True)
@@ -169,6 +242,35 @@ class DistraKernel:
                     joined_at TEXT NOT NULL,
                     last_seen TEXT NOT NULL,
                     UNIQUE(oda_id, actor)
+                );
+
+                CREATE TABLE IF NOT EXISTS grants (
+                    id TEXT PRIMARY KEY,
+                    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+                    actor TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    granted_by TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(node_id, actor)
+                );
+
+                CREATE TABLE IF NOT EXISTS audit_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    target_id TEXT,
+                    details TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS room_messages (
+                    id TEXT PRIMARY KEY,
+                    oda_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+                    actor TEXT NOT NULL,
+                    actor_kind TEXT NOT NULL DEFAULT 'human',
+                    kind TEXT NOT NULL DEFAULT 'note',
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -240,6 +342,9 @@ class DistraKernel:
         if not clean_name or "/" in clean_name:
             raise KernelError("İsim boş olamaz ve '/' karakteri içeremez.")
 
+        if self.strict_acl and parent_id is not None:
+            self.require_write_access(owner, parent_id)
+
         meta_json = json.dumps(metadata or {}, ensure_ascii=False)
         now = _now_iso()
         node_id = uuid.uuid4().hex[:12]
@@ -309,6 +414,7 @@ class DistraKernel:
 
             row = conn.execute("SELECT * FROM nodes WHERE id = ?", (node_id,)).fetchone()
             assert row is not None
+            self._audit(conn, owner, "create", node_id, f"{node_type.value}:{clean_name}")
             return _row_to_node(row)
 
     def ensure_node(
@@ -547,8 +653,10 @@ class DistraKernel:
         )
         return self.move_node(arazi_id, ulke_node.id)
 
-    def delete_node(self, node_id: str) -> int:
+    def delete_node(self, node_id: str, *, actor: str | None = None) -> int:
         """Delete a node and its descendants, removing any flat evrak blobs."""
+        if self.strict_acl and actor is not None:
+            self.require_write_access(actor, node_id)
         evrak_ids: list[str] = []
         with self._tx() as conn:
             target = conn.execute(
@@ -718,5 +826,268 @@ class DistraKernel:
                     (oda_id,),
                 ).fetchall()
             return [_row_to_session(r) for r in rows]
+        finally:
+            conn.close()
+
+    # ------------------------------------------------------------------
+    # Permissions, Sovereignty Grants & Audit Log
+    # ------------------------------------------------------------------
+    def _audit(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        action: str,
+        target_id: str | None,
+        details: str = "",
+    ) -> None:
+        conn.execute(
+            """
+            INSERT INTO audit_log (timestamp, actor, action, target_id, details)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (_now_iso(), actor, action, target_id, details),
+        )
+
+    def list_audit_log(self, limit: int = 50) -> list[AuditEntry]:
+        conn = self._connect_readonly()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+            return [
+                AuditEntry(
+                    id=r["id"],
+                    timestamp=r["timestamp"],
+                    actor=r["actor"],
+                    action=r["action"],
+                    target_id=r["target_id"],
+                    details=r["details"],
+                )
+                for r in rows
+            ]
+        finally:
+            conn.close()
+
+    def effective_role(self, actor: str, node_id: str) -> Role | None:
+        """Compute the highest effective Role `actor` holds on `node_id` via ownership or grants."""
+        ancestors = self.get_ancestors(node_id)
+        rank = {
+            Role.ZIYARETCI: 1,
+            Role.ESYA_SAHIBI: 2,
+            Role.SAHIP: 3,
+            Role.EGEMEN: 4,
+        }
+        best: Role | None = None
+
+        conn = self._connect_readonly()
+        try:
+            for anc in ancestors:
+                if anc.owner == actor:
+                    cand = (
+                        Role.EGEMEN
+                        if anc.node_type in (NodeType.BEYLIK, NodeType.ARAZI, NodeType.ULKE)
+                        else Role.SAHIP
+                    )
+                    if best is None or rank[cand] > rank[best]:
+                        best = cand
+
+                row = conn.execute(
+                    "SELECT role FROM grants WHERE node_id = ? AND actor = ?",
+                    (anc.id, actor),
+                ).fetchone()
+                if row is not None:
+                    cand = Role(row["role"])
+                    if best is None or rank[cand] > rank[best]:
+                        best = cand
+        finally:
+            conn.close()
+        return best
+
+    def require_write_access(self, actor: str, node_id: str) -> Role:
+        """Ensure `actor` has write permission on `node_id`."""
+        role = self.effective_role(actor, node_id)
+        if role is None or role == Role.ZIYARETCI:
+            raise PermissionDeniedError(
+                f"'{actor}' bu konumda yazma/değiştirme yetkisine sahip değil."
+            )
+        return role
+
+    def grant_access(
+        self,
+        node_id: str,
+        target_actor: str,
+        role: Role,
+        *,
+        by_actor: str,
+    ) -> Grant:
+        """Grant `role` on `node_id` to `target_actor`."""
+        node = self.get_node(node_id)
+        if self.strict_acl:
+            caller_role = self.effective_role(by_actor, node_id)
+            if caller_role not in (Role.EGEMEN, Role.SAHIP):
+                raise PermissionDeniedError(
+                    f"'{by_actor}' '{node.name}' üzerinde yetki dağıtma hakkına sahip değil."
+                )
+
+        now = _now_iso()
+        grant_id = uuid.uuid4().hex[:12]
+        with self._tx() as conn:
+            existing = conn.execute(
+                "SELECT id FROM grants WHERE node_id = ? AND actor = ?",
+                (node_id, target_actor),
+            ).fetchone()
+            if existing is not None:
+                conn.execute(
+                    "UPDATE grants SET role = ?, granted_by = ?, created_at = ? WHERE id = ?",
+                    (role.value, by_actor, now, existing["id"]),
+                )
+                gid = existing["id"]
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO grants (id, node_id, actor, role, granted_by, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (grant_id, node_id, target_actor, role.value, by_actor, now),
+                )
+                gid = grant_id
+            self._audit(
+                conn,
+                by_actor,
+                "grant",
+                node_id,
+                f"{target_actor} -> {role.value}",
+            )
+            row = conn.execute("SELECT * FROM grants WHERE id = ?", (gid,)).fetchone()
+            assert row is not None
+            return Grant(
+                id=row["id"],
+                node_id=row["node_id"],
+                actor=row["actor"],
+                role=Role(row["role"]),
+                granted_by=row["granted_by"],
+                created_at=row["created_at"],
+            )
+
+    def revoke_access(self, node_id: str, target_actor: str, *, by_actor: str) -> bool:
+        if self.strict_acl:
+            caller_role = self.effective_role(by_actor, node_id)
+            if caller_role not in (Role.EGEMEN, Role.SAHIP):
+                raise PermissionDeniedError(
+                    f"'{by_actor}' yetki geri alma hakkına sahip değil."
+                )
+        with self._tx() as conn:
+            cur = conn.execute(
+                "DELETE FROM grants WHERE node_id = ? AND actor = ?",
+                (node_id, target_actor),
+            )
+            self._audit(conn, by_actor, "revoke", node_id, target_actor)
+            return cur.rowcount > 0
+
+    def list_grants(self, node_id: str) -> list[Grant]:
+        conn = self._connect_readonly()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM grants WHERE node_id = ? ORDER BY created_at",
+                (node_id,),
+            ).fetchall()
+            return [
+                Grant(
+                    id=r["id"],
+                    node_id=r["node_id"],
+                    actor=r["actor"],
+                    role=Role(r["role"]),
+                    granted_by=r["granted_by"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
+        finally:
+            conn.close()
+
+    def transfer_crown(
+        self, beylik_id: str, new_egemen: str, *, by_actor: str
+    ) -> Node:
+        """Transfer sovereignty (taç devri) of a Beylik to `new_egemen`."""
+        beylik = self.get_node(beylik_id)
+        if beylik.node_type != NodeType.BEYLIK:
+            raise KernelError("Taç devri yalnızca bir 'beylik' üzerinde yapılabilir.")
+        if self.strict_acl and beylik.owner != by_actor:
+            if self.effective_role(by_actor, beylik_id) != Role.EGEMEN:
+                raise PermissionDeniedError(
+                    f"'{by_actor}' bu beyliğin tacını devretme yetkisine sahip değil."
+                )
+        with self._tx() as conn:
+            conn.execute(
+                "UPDATE nodes SET owner = ? WHERE id = ?", (new_egemen, beylik_id)
+            )
+            self._audit(
+                conn,
+                by_actor,
+                "transfer_crown",
+                beylik_id,
+                f"{beylik.owner} -> {new_egemen}",
+            )
+        return self.get_node(beylik_id)
+
+    # ------------------------------------------------------------------
+    # Room Message Board & Task Queue (Human + AI Agent Collaboration)
+    # ------------------------------------------------------------------
+    def post_room_message(
+        self,
+        oda_id: str,
+        *,
+        actor: str,
+        content: str,
+        actor_kind: str = "human",
+        kind: str = "note",
+    ) -> RoomMessage:
+        """Post a note or task on a room's shared board."""
+        if kind not in ("note", "task", "done"):
+            raise KernelError("Mesaj türü 'note', 'task' veya 'done' olmalıdır.")
+        oda = self.get_node(oda_id)
+        if oda.node_type != NodeType.ODA:
+            raise KernelError("Mesaj panosu yalnızca bir 'oda' içinde bulunur.")
+
+        msg_id = uuid.uuid4().hex[:12]
+        now = _now_iso()
+        with self._tx() as conn:
+            conn.execute(
+                """
+                INSERT INTO room_messages (id, oda_id, actor, actor_kind, kind, content, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (msg_id, oda_id, actor, actor_kind, kind, content, now),
+            )
+            self._audit(conn, actor, f"board_{kind}", oda_id, content[:120])
+        return RoomMessage(
+            id=msg_id,
+            oda_id=oda_id,
+            actor=actor,
+            actor_kind=actor_kind,
+            kind=kind,
+            content=content,
+            created_at=now,
+        )
+
+    def list_room_messages(self, oda_id: str, limit: int = 50) -> list[RoomMessage]:
+        conn = self._connect_readonly()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM room_messages WHERE oda_id = ? ORDER BY created_at DESC LIMIT ?",
+                (oda_id, limit),
+            ).fetchall()
+            return [
+                RoomMessage(
+                    id=r["id"],
+                    oda_id=r["oda_id"],
+                    actor=r["actor"],
+                    actor_kind=r["actor_kind"],
+                    kind=r["kind"],
+                    content=r["content"],
+                    created_at=r["created_at"],
+                )
+                for r in reversed(rows)
+            ]
         finally:
             conn.close()
