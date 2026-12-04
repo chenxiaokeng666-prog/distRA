@@ -1,0 +1,666 @@
+"""Interactive distRA shell and non-interactive JSON CLI for humans and AI agents."""
+
+from __future__ import annotations
+
+import argparse
+import cmd
+import json
+import os
+import shlex
+import sys
+from pathlib import Path
+from typing import Any
+
+from .kernel import DistraKernel, KernelError, Node
+from .ontology import NodeType, OntologyError
+
+
+DEFAULT_ROOT = os.environ.get("DISTRA_ROOT", "./distra_world")
+
+
+def _print_json(data: Any) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _format_node_line(node: Node) -> str:
+    return f"  [{node.node_type.value:<6}] {node.name:<24} (sahip: {node.owner}, id: {node.id})"
+
+
+class DistraShell(cmd.Cmd):
+    """Interactive spatial shell for distRA."""
+
+    intro = (
+        "distRA Çekirdek Kabuğu'na hoş geldiniz. "
+        "Yardım için 'yardim' veya 'help', çıkmak için 'cikis' yazın."
+    )
+
+    def __init__(
+        self,
+        kernel: DistraKernel,
+        *,
+        actor: str = "hakan",
+        actor_kind: str = "human",
+        start_path: str | None = None,
+    ) -> None:
+        super().__init__()
+        self.kernel = kernel
+        self.actor = actor
+        self.actor_kind = actor_kind
+        self.current_id: str | None = None
+
+        if start_path:
+            try:
+                self.current_id = self.kernel.resolve_path(start_path).id
+            except (KernelError, OntologyError):
+                pass
+        else:
+            roots = self.kernel.list_children(None)
+            if roots:
+                self.current_id = roots[0].id
+
+        self._refresh_prompt()
+
+    def _refresh_prompt(self) -> None:
+        if self.current_id is None:
+            loc = "/"
+        else:
+            ancestors = self.kernel.get_ancestors(self.current_id)
+            loc = "/".join(f"{n.node_type.value}:{n.name}" for n in ancestors)
+        self.prompt = f"\n[{self.actor} ({self.actor_kind}) | {loc}]\n> "
+
+    def _run_safe(self, fn: Any) -> Any:
+        try:
+            return fn()
+        except (KernelError, OntologyError) as exc:
+            print(f"[HATA] {exc}")
+            return None
+
+    # ------------------------------------------------------------------
+    # Navigation & Inspection
+    # ------------------------------------------------------------------
+    def do_neredeyim(self, _arg: str) -> None:
+        """Bulunduğunuz tam mekânsal yolu gösterir."""
+        if self.current_id is None:
+            print("/")
+            return
+        print(self.kernel.format_path(self.current_id))
+
+    do_pwd = do_neredeyim
+
+    def do_bak(self, arg: str) -> None:
+        """Bulunduğunuz yerin (veya belirtilen yolun) içindekileri listeler."""
+        def _act() -> None:
+            target_id = (
+                self.kernel.resolve_path(arg, self.current_id).id
+                if arg.strip()
+                else self.current_id
+            )
+            children = self.kernel.list_children(target_id)
+            if not children:
+                print("  (boş)")
+                return
+            for child in children:
+                print(_format_node_line(child))
+
+        self._run_safe(_act)
+
+    do_ls = do_bak
+
+    def do_yeni(self, arg: str) -> None:
+        """Bulunulan yerde (sağ tık -> Yeni gibi) oluşturulabilecek türleri listeler."""
+        def _act() -> None:
+            target_id = (
+                self.kernel.resolve_path(arg, self.current_id).id
+                if arg.strip()
+                else self.current_id
+            )
+            allowed = self.kernel.allowed_children_for(target_id)
+            if not allowed:
+                print("  Burada yeni bir öğe oluşturulamaz.")
+                return
+            print("  Oluşturulabilir öğeler: " + ", ".join(t.value for t in allowed))
+
+        self._run_safe(_act)
+
+    do_allowed = do_yeni
+
+    def do_harita(self, arg: str) -> None:
+        """Mekânsal hiyerarşiyi ağaç görünümünde gösterir."""
+        def _print_tree(node_id: str | None, indent: int = 0) -> None:
+            for child in self.kernel.list_children(node_id):
+                prefix = "  " * indent + ("├─ " if indent > 0 else "")
+                print(f"{prefix}[{child.node_type.value}] {child.name}")
+                _print_tree(child.id, indent + 1)
+
+        def _act() -> None:
+            start_id = (
+                self.kernel.resolve_path(arg, self.current_id).id
+                if arg.strip()
+                else self.current_id
+            )
+            if start_id is not None:
+                node = self.kernel.get_node(start_id)
+                print(f"[{node.node_type.value}] {node.name}")
+                _print_tree(start_id, 1)
+            else:
+                _print_tree(None, 0)
+
+        self._run_safe(_act)
+
+    do_tree = do_harita
+
+    def do_gir(self, arg: str) -> None:
+        """Belirtilen mekâna girer (ör. 'gir kat-1', 'gir ..', 'gir /turkiye/disk0')."""
+        target = arg.strip()
+        if not target:
+            print("Kullanım: gir <yol>")
+            return
+
+        def _act() -> None:
+            if target == "..":
+                if self.current_id is None:
+                    print("Zaten en üst düzeydesiniz.")
+                    return
+                cur = self.kernel.get_node(self.current_id)
+                self.current_id = cur.parent_id
+            elif target == "/":
+                self.current_id = None
+            else:
+                node = self.kernel.resolve_path(target, self.current_id)
+                self.current_id = node.id
+            self._refresh_prompt()
+
+        self._run_safe(_act)
+
+    do_cd = do_gir
+
+    def do_kimlik(self, arg: str) -> None:
+        """Aktif kullanıcıyı/ajanı gösterir veya değiştirir: kimlik <ad> [human|agent]."""
+        parts = shlex.split(arg)
+        if not parts:
+            print(f"Aktif kimlik: {self.actor} ({self.actor_kind})")
+            return
+        self.actor = parts[0]
+        if len(parts) > 1:
+            if parts[1] not in ("human", "agent"):
+                print("[HATA] Tür 'human' veya 'agent' olmalıdır.")
+                return
+            self.actor_kind = parts[1]
+        self._refresh_prompt()
+
+    # ------------------------------------------------------------------
+    # Spatial Creation Helpers
+    # ------------------------------------------------------------------
+    def _create_here(self, node_type: NodeType, arg: str) -> None:
+        parts = shlex.split(arg)
+        if not parts:
+            print(f"Kullanım: <komut> <ad>")
+            return
+        name = parts[0]
+
+        def _act() -> None:
+            node = self.kernel.create_node(
+                node_type, name, owner=self.actor, parent_id=self.current_id
+            )
+            print(f"Oluşturuldu: [{node.node_type.value}] {node.name} (id: {node.id})")
+
+        self._run_safe(_act)
+
+    def do_ulke_ekle(self, arg: str) -> None:
+        """Yeni bir Ülke (ağ/aidiyet alanı) ekler."""
+        parts = shlex.split(arg)
+        if not parts:
+            print("Kullanım: ulke_ekle <ad>")
+            return
+
+        def _act() -> None:
+            node = self.kernel.create_node(
+                NodeType.ULKE, parts[0], owner=self.actor, parent_id=None
+            )
+            print(f"Oluşturuldu: [ulke] {node.name} (id: {node.id})")
+
+        self._run_safe(_act)
+
+    def do_arazi_ekle(self, arg: str) -> None:
+        """Bulunulan Ülke içinde yeni bir Arazi (disk) tanımlar."""
+        self._create_here(NodeType.ARAZI, arg)
+
+    def do_beylik_kur(self, arg: str) -> None:
+        """Bulunulan Arazi üzerinde yeni bir Beylik/Hegemonya kurar."""
+        self._create_here(NodeType.BEYLIK, arg)
+
+    def do_saray_kur(self, arg: str) -> None:
+        """Bulunulan Beylik'te Saray kurar (en fazla 1 saray)."""
+        self._create_here(NodeType.SARAY, arg)
+
+    def do_bina_yap(self, arg: str) -> None:
+        """Bulunulan Beylik'te yeni bir Bina yapar."""
+        self._create_here(NodeType.BINA, arg)
+
+    def do_kat_cik(self, arg: str) -> None:
+        """Bulunulan Saray veya Bina'ya Kat ekler."""
+        self._create_here(NodeType.KAT, arg)
+
+    def do_oda_ac(self, arg: str) -> None:
+        """Bulunulan Kat'ta yeni bir Oda (Oturum) açar. '--bos' verilirse boş oda açar."""
+        parts = shlex.split(arg)
+        if not parts:
+            print("Kullanım: oda_ac <ad> [--bos]")
+            return
+        empty = "--bos" in parts
+        name = next((p for p in parts if p != "--bos"), "")
+        if not name:
+            print("Kullanım: oda_ac <ad> [--bos]")
+            return
+
+        def _act() -> None:
+            node = self.kernel.create_node(
+                NodeType.ODA,
+                name,
+                owner=self.actor,
+                parent_id=self.current_id,
+                create_main_desk=not empty,
+            )
+            durum = "boş oda" if empty else "main masalı oda"
+            print(f"Oluşturuldu ({durum}): [oda] {node.name} (id: {node.id})")
+
+        self._run_safe(_act)
+
+    def do_masa_at(self, arg: str) -> None:
+        """Bulunulan Oda'ya yeni bir Masa atar."""
+        self._create_here(NodeType.MASA, arg)
+
+    def do_dolap_koy(self, arg: str) -> None:
+        """Bulunulan Oda'ya bir Dolap koyar."""
+        self._create_here(NodeType.DOLAP, arg)
+
+    def do_klasor_ac(self, arg: str) -> None:
+        """Bulunulan Dolap veya Masa'da yeni bir Klasör açar."""
+        self._create_here(NodeType.KLASOR, arg)
+
+    def do_dosya_ac(self, arg: str) -> None:
+        """Bulunulan Masa, Klasör veya Dolap'ta yeni bir Dosya açar."""
+        self._create_here(NodeType.DOSYA, arg)
+
+    # ------------------------------------------------------------------
+    # Evrak (Documents)
+    # ------------------------------------------------------------------
+    def do_evrak_yaz(self, arg: str) -> None:
+        """Evrak yazar: evrak_yaz <dosya_yolu> <evrak_adi> <icerik...>"""
+        parts = shlex.split(arg)
+        if len(parts) < 3:
+            print("Kullanım: evrak_yaz <dosya_yolu> <evrak_adi> <icerik>")
+            return
+        dosya_path, evrak_name = parts[0], parts[1]
+        content = " ".join(parts[2:])
+
+        def _act() -> None:
+            dosya = self.kernel.resolve_path(dosya_path, self.current_id)
+            evrak = self.kernel.write_evrak(
+                dosya.id, evrak_name, content, owner=self.actor
+            )
+            print(f"Evrak yazıldı: {evrak.name} ({evrak.metadata.get('bytes', 0)} bayt)")
+
+        self._run_safe(_act)
+
+    def do_evrak_oku(self, arg: str) -> None:
+        """Evrak içeriğini okur: evrak_oku <evrak_yolu>"""
+        target = arg.strip()
+        if not target:
+            print("Kullanım: evrak_oku <evrak_yolu>")
+            return
+
+        def _act() -> None:
+            node = self.kernel.resolve_path(target, self.current_id)
+            print(self.kernel.read_evrak(node.id))
+
+        self._run_safe(_act)
+
+    # ------------------------------------------------------------------
+    # Move, Relocate, Delete
+    # ------------------------------------------------------------------
+    def do_tasi(self, arg: str) -> None:
+        """Bir düğümü başka bir üst düğüme taşır: tasi <kaynak> <hedef>"""
+        parts = shlex.split(arg)
+        if len(parts) != 2:
+            print("Kullanım: tasi <kaynak_yol> <hedef_yol>")
+            return
+
+        def _act() -> None:
+            src = self.kernel.resolve_path(parts[0], self.current_id)
+            dst = self.kernel.resolve_path(parts[1], self.current_id)
+            moved = self.kernel.move_node(src.id, dst.id)
+            print(f"Taşındı: [{moved.node_type.value}] {moved.name} -> {dst.name}")
+
+        self._run_safe(_act)
+
+    do_mv = do_tasi
+
+    def do_ulke_degistir(self, arg: str) -> None:
+        """Araziyi başka bir ülkeye konumlandırır: ulke_degistir <arazi_yolu> <yeni_ulke>"""
+        parts = shlex.split(arg)
+        if len(parts) != 2:
+            print("Kullanım: ulke_degistir <arazi_yolu> <yeni_ulke>")
+            return
+
+        def _act() -> None:
+            arazi = self.kernel.resolve_path(parts[0], self.current_id)
+            moved = self.kernel.relocate_land(
+                arazi.id, parts[1], owner=self.actor
+            )
+            print(f"Arazi '{moved.name}' artık '{parts[1]}' ülkesinde.")
+
+        self._run_safe(_act)
+
+    def do_sil(self, arg: str) -> None:
+        """Düğümü ve altındakileri siler: sil <yol>"""
+        target = arg.strip()
+        if not target:
+            print("Kullanım: sil <yol>")
+            return
+
+        def _act() -> None:
+            node = self.kernel.resolve_path(target, self.current_id)
+            if node.id == self.current_id:
+                self.current_id = node.parent_id
+            count = self.kernel.delete_node(node.id)
+            print(f"Silindi ({count} öğe).")
+            self._refresh_prompt()
+
+        self._run_safe(_act)
+
+    do_rm = do_sil
+
+    # ------------------------------------------------------------------
+    # Room Sessions (Oda = Oturum) & Multi-Agent Presence
+    # ------------------------------------------------------------------
+    def do_oturum_katil(self, arg: str) -> None:
+        """Bulunulan Oda oturumuna katılır: oturum_katil [masa_adi]"""
+        parts = shlex.split(arg)
+        masa_name = parts[0] if parts else "main"
+
+        def _act() -> None:
+            if self.current_id is None:
+                raise KernelError("Önce bir 'oda' içine girmelisiniz.")
+            sess = self.kernel.join_room(
+                self.current_id,
+                actor=self.actor,
+                actor_kind=self.actor_kind,
+                masa_name=masa_name,
+                create_masa=(masa_name != "main"),
+            )
+            print(
+                f"Oturum aktif: {sess.actor} ({sess.actor_kind}) -> masa: {masa_name}"
+            )
+
+        self._run_safe(_act)
+
+    def do_kimler(self, _arg: str) -> None:
+        """Bulunulan odadaki aktif insan ve AI ajan oturumlarını listeler."""
+        def _act() -> None:
+            if self.current_id is None:
+                raise KernelError("Önce bir 'oda' içine girmelisiniz.")
+            sessions = self.kernel.list_room_sessions(self.current_id)
+            if not sessions:
+                print("  Odada aktif oturum yok.")
+                return
+            for s in sessions:
+                masa_label = "-"
+                if s.masa_id:
+                    try:
+                        masa_label = self.kernel.get_node(s.masa_id).name
+                    except KernelError:
+                        masa_label = s.masa_id
+                print(
+                    f"  * {s.actor:<16} [{s.actor_kind:<5}] masa: {masa_label:<16} (son görülme: {s.last_seen})"
+                )
+
+        self._run_safe(_act)
+
+    do_who = do_kimler
+
+    def do_yardim(self, arg: str) -> None:
+        """Komut listesini gösterir."""
+        self.do_help(arg)
+
+    def do_cikis(self, _arg: str) -> bool:
+        """Kabuktan çıkar."""
+        print("Görüşmek üzere.")
+        return True
+
+    do_exit = do_cikis
+    do_quit = do_cikis
+    do_EOF = do_cikis
+
+
+# ----------------------------------------------------------------------
+# Non-Interactive CLI (for AI Agents & Automation)
+# ----------------------------------------------------------------------
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="distra",
+        description="distRA: Gerçeğe öykünen, iç içe klasörsüz OS çekirdeği ve dosya sistemi arayüzü.",
+    )
+    parser.add_argument(
+        "--root",
+        default=DEFAULT_ROOT,
+        help=f"distRA veri kökü (varsayılan: {DEFAULT_ROOT})",
+    )
+    parser.add_argument("--actor", default=os.environ.get("USER", "hakan"), help="Kullanıcı veya ajan adı")
+    parser.add_argument(
+        "--kind",
+        choices=("human", "agent"),
+        default="human",
+        help="Aktör türü (human veya agent)",
+    )
+    parser.add_argument("--json", action="store_true", help="Çıktıyı JSON olarak ver")
+
+    sub = parser.add_subparsers(dest="command")
+
+    # init
+    init_p = sub.add_parser("init", help="Başlangıç dünyasını (ülke/arazi/beylik/saray/kat/oda) kur")
+    init_p.add_argument("--ulke", default="turkiye")
+    init_p.add_argument("--arazi", default="disk0")
+    init_p.add_argument("--beylik", default="ana-beylik")
+    init_p.add_argument("--saray", default="saray")
+    init_p.add_argument("--kat", default="kat-1")
+    init_p.add_argument("--oda", default="ana-oda")
+
+    # shell
+    shell_p = sub.add_parser("shell", help="Etkileşimli distRA kabuğunu başlat")
+    shell_p.add_argument("--path", default=None, help="Başlangıç yolu")
+
+    # ls
+    ls_p = sub.add_parser("ls", help="Belirtilen konumdaki öğeleri listele")
+    ls_p.add_argument("path", nargs="?", default="/")
+
+    # create
+    cr_p = sub.add_parser("create", help="Yeni mekânsal öğe oluştur")
+    cr_p.add_argument("type", choices=[t.value for t in NodeType if t != NodeType.EVRAK])
+    cr_p.add_argument("name")
+    cr_p.add_argument("--in", dest="parent", default=None, help="Üst düğüm yolu")
+    cr_p.add_argument("--empty", action="store_true", help="Oda için main masa olmadan boş oda oluştur")
+
+    # write
+    wr_p = sub.add_parser("write", help="Bir dosya içine evrak yaz")
+    wr_p.add_argument("dosya_path", help="Hedef dosya yolu")
+    wr_p.add_argument("evrak_name", help="Evrak adı")
+    wr_p.add_argument("content", help="Evrak içeriği")
+
+    # read
+    rd_p = sub.add_parser("read", help="Bir evrakı oku")
+    rd_p.add_argument("evrak_path", help="Evrak yolu")
+
+    # mv
+    mv_p = sub.add_parser("mv", help="Bir öğeyi başka bir konuma taşı")
+    mv_p.add_argument("src_path")
+    mv_p.add_argument("dst_path")
+
+    # relocate
+    rel_p = sub.add_parser("relocate", help="Araziyi (diski) başka bir ülkeye taşı")
+    rel_p.add_argument("arazi_path")
+    rel_p.add_argument("ulke_name")
+
+    # join
+    jn_p = sub.add_parser("join", help="Bir oda oturumuna katıl ve masa seç/at")
+    jn_p.add_argument("oda_path")
+    jn_p.add_argument("--masa", default="main")
+    jn_p.add_argument("--create-masa", action="store_true")
+
+    # who
+    wh_p = sub.add_parser("who", help="Odadaki aktif insan ve ajan oturumlarını göster")
+    wh_p.add_argument("oda_path")
+
+    # allowed (right-click -> New contract)
+    al_p = sub.add_parser("allowed", help="Belirtilen konumda oluşturulabilecek türleri listele")
+    al_p.add_argument("path", nargs="?", default="/")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    kernel = DistraKernel(Path(args.root))
+
+    if args.command is None or args.command == "shell":
+        start_path = getattr(args, "path", None)
+        DistraShell(
+            kernel, actor=args.actor, actor_kind=args.kind, start_path=start_path
+        ).cmdloop()
+        return 0
+
+    try:
+        if args.command == "init":
+            world = kernel.bootstrap_world(
+                ulke=args.ulke,
+                arazi=args.arazi,
+                beylik=args.beylik,
+                egemen=args.actor,
+                saray=args.saray,
+                kat=args.kat,
+                oda=args.oda,
+            )
+            payload = {k: v.to_dict() for k, v in world.items()}
+            if args.json:
+                _print_json(payload)
+            else:
+                print(
+                    f"distRA başlatıldı: /{args.ulke}/{args.arazi}/{args.beylik}/{args.saray}/{args.kat}/{args.oda}"
+                )
+            return 0
+
+        if args.command == "ls":
+            if args.path == "/":
+                parent_id = None
+            else:
+                parent_id = kernel.resolve_path(args.path).id
+            items = kernel.list_children(parent_id)
+            if args.json:
+                _print_json([i.to_dict() for i in items])
+            else:
+                for item in items:
+                    print(_format_node_line(item))
+            return 0
+
+        if args.command == "create":
+            ntype = NodeType(args.type)
+            parent_id = (
+                kernel.resolve_path(args.parent).id
+                if args.parent and args.parent != "/"
+                else None
+            )
+            node = kernel.create_node(
+                ntype,
+                args.name,
+                owner=args.actor,
+                parent_id=parent_id,
+                create_main_desk=not args.empty,
+            )
+            if args.json:
+                _print_json(node.to_dict())
+            else:
+                print(f"Oluşturuldu: {kernel.format_path(node.id)}")
+            return 0
+
+        if args.command == "write":
+            dosya = kernel.resolve_path(args.dosya_path)
+            evrak = kernel.write_evrak(
+                dosya.id, args.evrak_name, args.content, owner=args.actor
+            )
+            if args.json:
+                _print_json(evrak.to_dict())
+            else:
+                print(f"Evrak yazıldı: {kernel.format_path(evrak.id)}")
+            return 0
+
+        if args.command == "read":
+            evrak = kernel.resolve_path(args.evrak_path)
+            content = kernel.read_evrak(evrak.id)
+            if args.json:
+                _print_json({"evrak": evrak.to_dict(), "content": content})
+            else:
+                print(content)
+            return 0
+
+        if args.command == "mv":
+            src = kernel.resolve_path(args.src_path)
+            dst = kernel.resolve_path(args.dst_path)
+            moved = kernel.move_node(src.id, dst.id)
+            if args.json:
+                _print_json(moved.to_dict())
+            else:
+                print(f"Taşındı: {kernel.format_path(moved.id)}")
+            return 0
+
+        if args.command == "relocate":
+            arazi = kernel.resolve_path(args.arazi_path)
+            moved = kernel.relocate_land(arazi.id, args.ulke_name, owner=args.actor)
+            if args.json:
+                _print_json(moved.to_dict())
+            else:
+                print(f"Konumlandırıldı: {kernel.format_path(moved.id)}")
+            return 0
+
+        if args.command == "join":
+            oda = kernel.resolve_path(args.oda_path)
+            sess = kernel.join_room(
+                oda.id,
+                actor=args.actor,
+                actor_kind=args.kind,
+                masa_name=args.masa,
+                create_masa=args.create_masa,
+            )
+            if args.json:
+                _print_json(sess.to_dict())
+            else:
+                print(f"Oturum aktif: {sess.actor} ({sess.actor_kind}) -> masa:{args.masa}")
+            return 0
+
+        if args.command == "who":
+            oda = kernel.resolve_path(args.oda_path)
+            sessions = kernel.list_room_sessions(oda.id)
+            if args.json:
+                _print_json([s.to_dict() for s in sessions])
+            else:
+                for s in sessions:
+                    print(f"{s.actor} [{s.actor_kind}] masa_id={s.masa_id}")
+            return 0
+
+        if args.command == "allowed":
+            target_id = None if args.path == "/" else kernel.resolve_path(args.path).id
+            allowed = [t.value for t in kernel.allowed_children_for(target_id)]
+            if args.json:
+                _print_json({"path": args.path, "allowed": allowed})
+            else:
+                print(", ".join(allowed) if allowed else "(yok)")
+            return 0
+
+    except (KernelError, OntologyError) as exc:
+        if args.json:
+            _print_json({"error": str(exc)})
+        else:
+            print(f"[HATA] {exc}", file=sys.stderr)
+        return 1
+
+    return 0
