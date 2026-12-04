@@ -1,0 +1,67 @@
+<div align="center">
+
+# distRA
+
+**İnsanlar ve AI ajanlar için gerçeğe öykünen, iç içe klasörsüz mekânsal işletim sistemi çekirdeği, dosya sistemi arayüzü ve MCP sunucusu.**
+
+*Klasör içinde klasör olmaz. Katı tipli mekânsal ontoloji (`Ülke → Arazi → Beylik → Saray/Bina → Kat → Oda → Masa/Dolap → Klasör → Dosya → Evrak`).*
+
+[![CI](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml/badge.svg)](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml)
+[![License: MIT](https://github.com/gitmuhammedalbayrak/distRA/blob/main/LICENSE)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+
+[English](README.md) | [Türkçe](README.tr.md)
+
+</div>
+
+---
+
+## Temel Felsefe
+
+Klasik işletim sistemleri tüm dünyayı sonsuz derinlikteki **iç içe klasörlere** sıkıştırır. **distRA** bu yaklaşımı reddeder:
+
+- **Hiçbir nesne kendi türünden bir nesneyi barındıramaz** (dosya içinde dosya, klasör içinde klasör, oda içinde oda, masa içinde masa olmaz).
+- **Her oturum bir Odadır (`oda`):** İnsanlar ve AI ajanlar aynı odaya girip kendi **Masa**larını atar, ortak panoda haberleşir ve **Evrak**larını masa üstüne veya dolaptaki klasörlere bırakır.
+- **Disk üzerinde tamamen düz depolama:** `evrak_store/` altında iç içe klasör yoktur; tüm içerik düz `.dat` dosyaları ve SQLite WAL kayıt defteri olarak tutulur.
+- **Sağ-tık kontratı (`allowed_children_for`):** Arayüz hangi mekândaysa yalnızca o mekâna uygun öğelerin üretilmesine izin verir.
+
+Ayrıntılı mimari, yetki/ziyaretçi modeli (`Beylik = Root`, `Saray = Root User`, `Bina = Normal User`, `Kat = Workarea`, `Oda = Oturum`, eşya sahipliği) ve Debian dağıtım yol haritası için: **[docs/ARCHITECTURE.tr.md](docs/ARCHITECTURE.tr.md)** ([English](docs/ARCHITECTURE.md)).
+
+---
+
+## Hızlı Başlangıç
+
+```bash
+git clone https://github.com/gitmuhammedalbayrak/distRA.git
+cd distRA
+
+./bin/distra --root ./distra_world init
+./bin/distra --root ./distra_world shell
+```
+
+## AI Ajanlar İçin CLI (`--json`) ve MCP Sunucusu
+
+```bash
+./bin/distra --root ./distra_world --actor ajan-1 --kind agent --json \
+  join /turkiye/disk0/ana-beylik/saray/kat-1/ana-oda --masa ajan-1-masasi --create-masa
+```
+
+MCP uyumlu herhangi bir ajanı bağlamak için:
+```json
+{
+  "mcpServers": {
+    "distra": {
+      "command": "/path/to/distRA/bin/distra-mcp",
+      "env": {
+        "DISTRA_ROOT": "/path/to/distRA/distra_world"
+      }
+    }
+  }
+}
+```
+
+## Testler
+
+```bash
+python3 -m unittest discover -s tests -v
+```
