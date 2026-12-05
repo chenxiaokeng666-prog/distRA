@@ -163,6 +163,7 @@ GUI_HTML = """<!DOCTYPE html>
             <button class="crumb" id="cam-fps-btn">FPS (1. Şahıs)</button>
             <button class="crumb" id="btn-teleport-3d" style="border-color:#a78bfa;color:#a78bfa;">Işınlan (T)</button>
             <button class="crumb" id="btn-decor-3d" style="border-color:#4ade80;color:#4ade80;">Eşya / Tablo (B)</button>
+            <button class="crumb" id="btn-companion-3d" style="border-color:#c084fc;color:#c084fc;">Asistan (G)</button>
             <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
             <button class="crumb" id="btn-fullscreen-3d">Tam Ekran</button>
             <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
@@ -202,6 +203,23 @@ GUI_HTML = """<!DOCTYPE html>
               <button class="new-btn" id="desk-modal-save-btn">Masaya Kaydet</button>
               <button class="crumb" id="desk-modal-open2d-btn">2D Masada Aç</button>
             </div>
+          </div>
+
+          <div id="twin3d-companion-modal" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,92vw);max-height:84%;overflow-y:auto;background:rgba(14,12,26,0.96);border:2px solid #c084fc;border-radius:14px;padding:18px;z-index:16;box-shadow:0 24px 60px rgba(0,0,0,0.8);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+              <strong style="color:#c084fc;font-size:15px;">Asistan Ajan — Canlı Durum &amp; Rapor</strong>
+              <div style="display:flex;gap:6px;">
+                <button class="crumb" id="comp-dismiss-btn" style="border-color:var(--danger);color:var(--danger);">Başımdan Git</button>
+                <button class="crumb" id="comp-follow-btn" style="border-color:var(--accent);color:var(--accent);display:none;">Yanıma Gel</button>
+                <button class="crumb" id="comp-close-btn">Kapat (Esc)</button>
+              </div>
+            </div>
+            <div id="comp-status-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
+            <div style="display:flex;gap:8px;">
+              <input id="comp-ask-input" placeholder="Asistana ajanların durumunu veya görev sor..." style="flex:1;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:8px;font-size:12px;" />
+              <button class="new-btn" id="comp-ask-btn" style="border-color:#c084fc;color:#c084fc;">Sor</button>
+            </div>
+            <div id="comp-reply-box" class="hint" style="margin-top:10px;white-space:pre-wrap;"></div>
           </div>
         </div>
       </div>
@@ -1290,6 +1308,18 @@ GUI_HTML = """<!DOCTYPE html>
       const avatarGroup = makeHumanoid({ shirt: 0x0284c7, pants: 0x0f172a, hair: 0x3b2314, isAgent: false });
       playerRig.add(avatarGroup);
 
+      // Following Companion AI Agent (stays beside player until dismissed)
+      const companion = makeHumanoid({ shirt: 0x7c3aed, pants: 0x1e293b, hair: 0xf59e0b, isAgent: true });
+      companion.position.set(1.8, 0, 16.8);
+      const compLabel = makeLabelSprite("Asistan Ajan [E]", "#c084fc");
+      compLabel.scale.set(2.1, 0.48, 1);
+      compLabel.position.y = 2.15;
+      companion.add(compLabel);
+      companion.userData.limbs.torso.userData = { kind: "companion", targetId: "companion", label: "Asistan Ajan (Durum Raporu Sor)" };
+      scene.add(companion);
+      clickTargets.push(companion.userData.limbs.torso);
+      let companionFollowing = true;
+
       // Camera & Movement State (Default: FPS)
       let camMode = "fps";
       let yaw = 0, pitch = -0.05, tpsDist = 5.4;
@@ -1476,9 +1506,76 @@ GUI_HTML = """<!DOCTYPE html>
         deskModal.style.display = "none";
       };
 
+      const compModal = document.getElementById("twin3d-companion-modal");
+      const compList = document.getElementById("comp-status-list");
+      const compReply = document.getElementById("comp-reply-box");
+      const compDismiss = document.getElementById("comp-dismiss-btn");
+      const compFollow = document.getElementById("comp-follow-btn");
+
+      async function openCompanionModal() {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
+        compModal.style.display = "block";
+        compList.innerHTML = `<span class="hint">Ajan raporları yükleniyor...</span>`;
+        try {
+          const st = await api("/api/gui/state");
+          const outs = st.recent_agent_outputs || [];
+          compList.innerHTML = "";
+          if (!outs.length) {
+            compList.innerHTML = `<div class="hint">Henüz kaydedilmiş ajan raporu yok.</div>`;
+          } else {
+            outs.slice(0, 6).forEach(o => {
+              const row = document.createElement("div");
+              row.className = "list-item";
+              row.innerHTML = `<strong style="color:#c084fc">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><br/><span class="hint">${o.preview.slice(0, 140)}...</span>`;
+              compList.appendChild(row);
+            });
+          }
+        } catch (err) {
+          compList.innerHTML = `<span class="hint">${err.message}</span>`;
+        }
+      }
+
+      compDismiss.onclick = () => {
+        companionFollowing = false;
+        compDismiss.style.display = "none";
+        compFollow.style.display = "inline-block";
+        compReply.textContent = "Asistan Ajan: Tamam, başından gidiyorum. İhtiyacın olursa 'G' tuşuna basıp çağırabilirsin.";
+      };
+      compFollow.onclick = () => {
+        companionFollowing = true;
+        compFollow.style.display = "none";
+        compDismiss.style.display = "inline-block";
+        compReply.textContent = "Asistan Ajan: Yanına geliyorum!";
+      };
+      document.getElementById("comp-close-btn").onclick = () => { compModal.style.display = "none"; };
+      document.getElementById("btn-companion-3d").onclick = () => {
+        if (compModal.style.display === "block") compModal.style.display = "none";
+        else openCompanionModal();
+      };
+      document.getElementById("comp-ask-btn").onclick = async () => {
+        const q = document.getElementById("comp-ask-input").value.trim() || "Tüm ajanların son durumunu 3 maddede özetle.";
+        compReply.textContent = "Asistan düşünüyor...";
+        try {
+          const st = await api("/api/gui/state");
+          const summary = (st.recent_agent_outputs || []).slice(0, 5).map(o => `${o.owner} (${o.name}): ${o.preview}`).join("\\n");
+          const res = await api("/api/gui/run-ollama", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task: `Kullanıcı sorusu: ${q}\\n\\nSon ajan raporları:\\n${summary}` })
+          });
+          compReply.textContent = res.final || summary || "Rapor hazır.";
+        } catch (err) {
+          compReply.textContent = "Özet: " + (err.message || "Yanıt alınamadı.");
+        }
+      };
+
       function openTarget(target) {
         if (!target) return;
         if (document.pointerLockElement === dom) document.exitPointerLock();
+        if (target.userData.kind === "companion") {
+          openCompanionModal();
+          return;
+        }
         if (target.userData.kind === "masa" || target.userData.kind === "agent") {
           openDeskModal(target);
           return;
@@ -1489,10 +1586,9 @@ GUI_HTML = """<!DOCTYPE html>
 
       const onKeyDown = (e) => {
         if (document.getElementById("twin3d-view").style.display === "none") return;
-        if (e.key === "Escape" && sittingAt) {
-          sittingAt = null;
-          deskModal.style.display = "none";
-          return;
+        if (e.key === "Escape") {
+          if (compModal.style.display === "block") { compModal.style.display = "none"; return; }
+          if (sittingAt) { sittingAt = null; deskModal.style.display = "none"; return; }
         }
         if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
         const k = e.key.toLowerCase();
@@ -1501,6 +1597,7 @@ GUI_HTML = """<!DOCTYPE html>
         if (k === "f") document.getElementById("btn-fullscreen-3d").click();
         if (k === "t") document.getElementById("btn-teleport-3d").click();
         if (k === "b") document.getElementById("btn-decor-3d").click();
+        if (k === "g") document.getElementById("btn-companion-3d").click();
         if (k === "e" && hoveredTarget) openTarget(hoveredTarget);
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       };
@@ -1681,6 +1778,33 @@ GUI_HTML = """<!DOCTYPE html>
             limbs.armR.rotation.x = -0.6 - Math.sin(now * 0.012) * 0.15;
           }
         });
+
+        // Companion AI Agent follow / dismiss behavior
+        const cLimbs = companion.userData.limbs;
+        if (companionFollowing) {
+          const targetX = playerRig.position.x + Math.cos(yaw) * 1.6 + Math.sin(yaw) * 1.4;
+          const targetZ = playerRig.position.z - Math.sin(yaw) * 1.6 + Math.cos(yaw) * 1.4;
+          const cdx = targetX - companion.position.x;
+          const cdz = targetZ - companion.position.z;
+          const cDist = Math.hypot(cdx, cdz);
+          if (cDist > 0.35) {
+            const cStep = Math.min(cDist, (cDist > 8 ? 7.5 : 4.2) * dt);
+            companion.position.x += (cdx / cDist) * cStep;
+            companion.position.z += (cdz / cDist) * cStep;
+            companion.rotation.y = Math.atan2(-cdx, -cdz);
+            const cw = Math.sin(now * 0.01) * 0.55;
+            cLimbs.legL.rotation.x = cw; cLimbs.legR.rotation.x = -cw;
+            cLimbs.armL.rotation.x = -cw * 0.7; cLimbs.armR.rotation.x = cw * 0.7;
+          } else {
+            companion.rotation.y = Math.atan2(-(playerRig.position.x - companion.position.x), -(playerRig.position.z - companion.position.z));
+            cLimbs.legL.rotation.x = 0; cLimbs.legR.rotation.x = 0;
+            cLimbs.armL.rotation.x = 0; cLimbs.armR.rotation.x = 0;
+          }
+          companion.position.y = playerRig.position.y;
+        } else {
+          cLimbs.legL.rotation.x = 0; cLimbs.legR.rotation.x = 0;
+          cLimbs.armL.rotation.x = 0; cLimbs.armR.rotation.x = 0;
+        }
 
         avatarGroup.rotation.y = yaw;
 
