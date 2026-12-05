@@ -112,7 +112,7 @@ GUI_HTML = """<!DOCTYPE html>
           <div id="agent-trace-final" class="hint" style="margin-top:8px;"></div>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-          <input id="ollama-model" value="qwen2.5:1.5b" placeholder="Ollama model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;" />
+          <input id="ollama-model" value="qwen2.5:3b" placeholder="Ollama model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;" />
           <input id="ollama-task" placeholder="Ollama ajanına anlık görev ver..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
           <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
         </div>
@@ -1309,8 +1309,8 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     res = run_ollama_agent(
                         kernel,
                         task=data["task"],
-                        model=data.get("model", "qwen2.5:1.5b"),
-                        actor=data.get("actor", "ollama-ajan"),
+                        model=data.get("model", "qwen2.5:3b"),
+                        actor=data.get("actor", "egemen"),
                         current_path=cur_path,
                     )
                     self._send_json(200, res)
@@ -1347,10 +1347,11 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     self._send_json(200, res)
                     return
                 if self.path == "/api/gui/staff/seed-medicavet":
-                    model = data.get("model", "qwen2.5:1.5b")
+                    model = data.get("model", "qwen2.5:3b")
                     room_paths = ensure_medicavet_building(kernel)
                     saved = []
                     prev_evrak = ""
+                    prev_brief = "İlk aşama; kalite güvence kontrolü."
                     for r in MEDICAVET_ROLES:
                         oda_p = room_paths[r.oda_name]
                         prompt = r.task_template.format(
@@ -1358,6 +1359,7 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                             masa_name=r.masa_name,
                             evrak_name=r.evrak_name,
                             prev_evrak_path=prev_evrak,
+                            prev_brief=prev_brief,
                         )
                         s = kernel.save_staff_agent(
                             name=r.actor,
