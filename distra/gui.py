@@ -40,26 +40,46 @@ GUI_HTML = """<!DOCTYPE html>
       --danger: #f87171;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
-    .brand { font-weight: 700; color: var(--accent); letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
-    .breadcrumbs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; flex: 1; }
-    .crumb { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+    body { margin: 0; font-family: 'Ubuntu', 'Cantarell', Inter, system-ui, sans-serif; background: #0c1018; color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; background: #0a0d14; border-bottom: 1px solid #222b3d; gap: 10px; flex-wrap: wrap; min-height: 40px; }
+    .brand { font-weight: 700; color: var(--accent); letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .breadcrumbs { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: 12px; flex: 1; }
+    .crumb { background: #171f2e; border: 1px solid #2a364d; color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
     .crumb:hover { border-color: var(--accent); }
-    .agent-btn { background: linear-gradient(135deg, #2563eb, #0d9488); color: #fff; border: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .agent-btn { background: linear-gradient(135deg, #2563eb, #0d9488); color: #fff; border: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
     .agent-btn:hover { opacity: 0.92; }
-    main { flex: 1; display: grid; grid-template-columns: 240px 1fr 310px; min-height: 0; }
-    .arch-nav { background: #0f1520; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; }
+    main { flex: 1; display: grid; grid-template-columns: 240px 1fr 300px; min-height: 0; }
+    .arch-nav { background: #0e131d; border-right: 1px solid #1e2738; padding: 12px; overflow-y: auto; }
     .arch-group { margin-bottom: 12px; }
     .arch-bldg { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .arch-floor { font-size: 11px; color: var(--muted); margin: 4px 0 2px 10px; }
     .arch-room { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; color: var(--text); padding: 4px 8px 4px 18px; border-radius: 6px; cursor: pointer; font-size: 12px; }
     .arch-room:hover { background: var(--card); border-color: var(--border); }
     .arch-room.active { background: rgba(94,234,212,0.12); border-color: rgba(94,234,212,0.4); color: var(--accent); }
-    .canvas { padding: 20px; overflow-y: auto; position: relative; background: radial-gradient(circle at top left, #172133, #0d121c 75%); }
-    .desk-surface { background: linear-gradient(145deg, #162030, #101724); border: 1px solid #2b3c57; border-radius: 14px; padding: 18px; min-height: 360px; box-shadow: inset 0 0 50px rgba(0,0,0,0.4); }
+    .canvas { padding: 16px; overflow-y: auto; position: relative; background: radial-gradient(circle at top left, #151e2e, #0b0f17 80%); }
+    .desk-surface { background: linear-gradient(145deg, #162030, #101724); border: 1px solid #2b3c57; border-radius: 14px; padding: 20px; min-height: 410px; box-shadow: inset 0 0 50px rgba(0,0,0,0.45); position: relative; }
+    .desk-surface.is-desk {
+      background:
+        repeating-linear-gradient(90deg, rgba(255,210,160,0.03) 0px, rgba(255,210,160,0.03) 2px, transparent 2px, transparent 18px),
+        linear-gradient(160deg, #5c3a21 0%, #3d2514 55%, #2b190d 100%);
+      border: 6px solid #24140a;
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.65), inset 0 2px 18px rgba(255,205,150,0.14);
+      padding: 24px;
+    }
+    .desk-surface.is-desk #content {
+      background: rgba(13, 18, 28, 0.86);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 18px;
+      min-height: 350px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+      backdrop-filter: blur(4px);
+    }
+    .desk-badge { display: none; font-size: 11px; color: #f6d5a8; background: rgba(20,12,6,0.75); border: 1px solid rgba(246,213,168,0.25); padding: 3px 10px; border-radius: 999px; margin-bottom: 10px; width: fit-content; }
+    .desk-surface.is-desk .desk-badge { display: inline-block; }
     .desk-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; align-items: center; }
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
     .new-btn { background: rgba(94,234,212,0.12); color: var(--accent); border: 1px solid rgba(94,234,212,0.4); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
     .node-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: transform .12s, border-color .15s; display: flex; flex-direction: column; gap: 8px; }
@@ -116,28 +136,31 @@ GUI_HTML = """<!DOCTYPE html>
           <input id="ollama-task" placeholder="Ollama ajanına anlık görev ver..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
           <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
         </div>
-        <div class="desk-surface">
+        <div class="desk-surface" id="desk-surface">
+          <div class="desk-badge" id="desk-badge">Fiziksel Masa Yüzeyi &bull; Linux Çalışma Alanı</div>
           <div id="content"></div>
         </div>
       </div>
 
-      <div id="twin3d-view" style="display:none;height:100%;min-height:480px;position:relative;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-          <div>
-            <strong style="color:var(--accent);font-size:15px;">3D Dijital İkiz (FPS / TPS / VR)</strong>
-            <span class="hint" style="margin-left:8px;">WASD: yürü &bull; V: FPS/TPS &bull; Sürükle/Çift-tık: bak &bull; Tıkla/E: odaya gir</span>
+      <div id="twin3d-view" style="display:none;position:fixed;inset:0;z-index:900;width:100vw;height:100vh;background:#87ceeb;flex-direction:column;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(10,14,22,0.86);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,0.12);flex-wrap:wrap;gap:8px;z-index:2;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button class="crumb" id="exit-3d-btn" style="border-color:var(--gold);color:var(--gold);">&larr; Masaüstüne Dön</button>
+            <strong style="color:var(--accent);font-size:14px;">3D Dijital İkiz</strong>
+            <span class="hint">WASD: yürü &bull; V: FPS/TPS &bull; Sürükle/Çift-tık: bak &bull; Tıkla/E: odaya gir &bull; F: Tam Ekran</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button class="crumb" id="cam-tps-btn" style="border-color:var(--accent);color:var(--accent);">TPS (3. Şahıs)</button>
             <button class="crumb" id="cam-fps-btn">FPS (1. Şahıs)</button>
             <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
+            <button class="crumb" id="btn-fullscreen-3d">Tam Ekran</button>
             <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
           </div>
         </div>
-        <div style="position:relative;width:100%;height:460px;border-radius:12px;border:1px solid var(--border);background:#070b12;overflow:hidden;">
+        <div style="position:relative;flex:1;width:100%;height:100%;overflow:hidden;">
           <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
-          <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;pointer-events:none;color:var(--accent);font-weight:700;text-align:center;line-height:14px;text-shadow:0 0 6px #000;">+</div>
-          <div id="twin3d-hud" style="position:absolute;left:12px;bottom:10px;padding:6px 10px;border-radius:8px;background:rgba(7,11,18,0.78);border:1px solid var(--border);font-size:12px;color:var(--text);pointer-events:none;">Mod: TPS</div>
+          <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
+          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(255,255,255,0.16);font-size:12px;color:#e6edf7;pointer-events:none;">Mod: TPS</div>
         </div>
       </div>
 
@@ -282,6 +305,17 @@ GUI_HTML = """<!DOCTYPE html>
           });
           archEl.appendChild(grp);
         });
+      }
+
+      // Toggle physical wooden desk styling when sitting at a Masa
+      const deskSurf = document.getElementById("desk-surface");
+      const deskBadge = document.getElementById("desk-badge");
+      if (deskSurf && data.current) {
+        const isMasa = data.current.node_type === "masa";
+        deskSurf.classList.toggle("is-desk", isMasa);
+        if (deskBadge && isMasa) {
+          deskBadge.textContent = `Fiziksel Masa: ${data.current.name} • Linux Çalışma Alanı`;
+        }
       }
 
       // Render Desk & Cabinet tabs inside the current room
@@ -553,7 +587,7 @@ GUI_HTML = """<!DOCTYPE html>
         b2.style.borderColor = "var(--accent)"; b2.style.color = "var(--accent)";
         loadStaffView();
       } else if (tab === "3d") {
-        d3.style.display = "block";
+        d3.style.display = "flex";
         b3.style.borderColor = "var(--accent)"; b3.style.color = "var(--accent)";
         render3DTwin();
       } else {
@@ -564,6 +598,15 @@ GUI_HTML = """<!DOCTYPE html>
     document.getElementById("tab-spaces-btn").onclick = () => switchTab("spaces");
     document.getElementById("tab-3d-btn").onclick = () => switchTab("3d");
     document.getElementById("tab-staff-btn").onclick = () => switchTab("staff");
+    document.getElementById("exit-3d-btn").onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      switchTab("spaces");
+    };
+    document.getElementById("btn-fullscreen-3d").onclick = () => {
+      const el = document.getElementById("twin3d-view");
+      if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
 
     let twinCleanup = null;
     async function render3DTwin() {
@@ -575,7 +618,7 @@ GUI_HTML = """<!DOCTYPE html>
       const btnFps = document.getElementById("cam-fps-btn");
       const btnVr = document.getElementById("btn-vr-mode");
 
-      statusEl.textContent = "3D sahne yükleniyor...";
+      statusEl.textContent = "3D dünya yükleniyor...";
       if (!window.THREE) {
         try {
           await new Promise((res, rej) => {
@@ -595,116 +638,214 @@ GUI_HTML = """<!DOCTYPE html>
       const map = data.world_map || [];
       statusEl.textContent = `${data.sovereignty ? data.sovereignty.ulke + " • " + data.sovereignty.arazi : "Arazi"} (${map.length} yapı)`;
 
-      const w = container.clientWidth || 720;
-      const h = container.clientHeight || 460;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || (window.innerHeight - 48);
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x070b12);
-      scene.fog = new THREE.FogExp2(0x070b12, 0.018);
+      scene.background = new THREE.Color(0x7ec8f2);
+      scene.fog = new THREE.FogExp2(0xb6e1fa, 0.0085);
 
-      const camera = new THREE.PerspectiveCamera(62, w / h, 0.08, 200);
+      const camera = new THREE.PerspectiveCamera(65, w / h, 0.08, 280);
       const playerRig = new THREE.Group();
-      playerRig.position.set(0, 0, 10);
+      playerRig.position.set(0, 0, 18);
       playerRig.add(camera);
       scene.add(playerRig);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       renderer.xr.enabled = true;
       container.appendChild(renderer.domElement);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-      const dir = new THREE.DirectionalLight(0x5eead4, 1.15);
-      dir.position.set(14, 22, 12);
-      scene.add(dir);
+      // Sky Dome, Sun & Natural Daylight
+      const hemi = new THREE.HemisphereLight(0xdaf0ff, 0x3b6e28, 0.95);
+      scene.add(hemi);
+      const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.15);
+      sunLight.position.set(35, 55, 28);
+      scene.add(sunLight);
+      const sunMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(4.5, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfff3b0 })
+      );
+      sunMesh.position.set(55, 78, -65);
+      scene.add(sunMesh);
 
-      // Arazi (Land) platform
-      const landGeo = new THREE.BoxGeometry(32, 0.4, 26);
-      const landMat = new THREE.MeshStandardMaterial({ color: 0x111c2e, roughness: 0.9 });
-      const land = new THREE.Mesh(landGeo, landMat);
-      land.position.y = -0.2;
-      scene.add(land);
-      scene.add(new THREE.GridHelper(32, 32, 0x25334a, 0x182233));
+      // Green Earth / Grass Ground + Stone Plaza & Walkways
+      const grass = new THREE.Mesh(
+        new THREE.PlaneGeometry(200, 200),
+        new THREE.MeshStandardMaterial({ color: 0x356e35, roughness: 0.95 })
+      );
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.y = 0;
+      scene.add(grass);
+
+      const plaza = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(24, map.length * 16), 0.06, 22),
+        new THREE.MeshStandardMaterial({ color: 0x526075, roughness: 0.85 })
+      );
+      plaza.position.set(0, 0.03, 5);
+      scene.add(plaza);
+
+      // Procedural Campus Trees
+      function addTree(tx, tz, scale) {
+        const tg = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, 2.2 * scale, 7),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+        );
+        trunk.position.y = 1.1 * scale;
+        const crown1 = new THREE.Mesh(
+          new THREE.ConeGeometry(1.35 * scale, 2.6 * scale, 8),
+          new THREE.MeshStandardMaterial({ color: 0x225c2b, roughness: 0.85 })
+        );
+        crown1.position.y = 2.8 * scale;
+        const crown2 = new THREE.Mesh(
+          new THREE.ConeGeometry(1.0 * scale, 2.0 * scale, 8),
+          new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85 })
+        );
+        crown2.position.y = 4.0 * scale;
+        tg.add(trunk, crown1, crown2);
+        tg.position.set(tx, 0, tz);
+        scene.add(tg);
+      }
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        const dist = 26 + (i % 4) * 7;
+        addTree(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.85 + (i % 3) * 0.28);
+      }
 
       function makeLabelSprite(text, color) {
         const c = document.createElement("canvas");
-        c.width = 256; c.height = 64;
+        c.width = 320; c.height = 72;
         const ctx = c.getContext("2d");
-        ctx.fillStyle = "rgba(7,11,18,0.82)";
-        ctx.fillRect(4, 8, 248, 48);
+        ctx.fillStyle = "rgba(10,14,22,0.85)";
+        ctx.fillRect(4, 8, 312, 56);
         ctx.strokeStyle = color || "#5eead4";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(4, 8, 248, 48);
-        ctx.fillStyle = "#e2e8f0";
-        ctx.font = "bold 20px sans-serif";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 8, 312, 56);
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "bold 22px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(text.slice(0, 20), 128, 32);
+        ctx.fillText(text.slice(0, 22), 160, 36);
         const tex = new THREE.CanvasTexture(c);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.scale.set(2.8, 0.7, 1);
+        sp.scale.set(3.4, 0.78, 1);
         return sp;
+      }
+
+      function addOfficeDesk(dx, dy, dz, roomLabel, targetId) {
+        const deskGroup = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.7 });
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.0), woodMat);
+        top.position.y = 0.75;
+        deskGroup.add(top);
+        [[-0.8, -0.4], [0.8, -0.4], [-0.8, 0.4], [0.8, 0.4]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 0.08), woodMat);
+          leg.position.set(lx, 0.375, lz);
+          deskGroup.add(leg);
+        });
+        // Monitor + glowing screen
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        stand.position.set(0, 0.9, -0.2);
+        const screen = new THREE.Mesh(
+          new THREE.BoxGeometry(0.78, 0.48, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x14b8a6, emissiveIntensity: 0.55 })
+        );
+        screen.position.set(0, 1.15, -0.2);
+        screen.userData = { targetId, label: roomLabel };
+        deskGroup.add(stand, screen);
+        // Chair
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        seat.position.set(0, 0.45, 0.72);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        back.position.set(0, 0.75, 0.96);
+        deskGroup.add(seat, back);
+        deskGroup.position.set(dx, dy, dz);
+        scene.add(deskGroup);
+        return screen;
       }
 
       const clickTargets = [];
       map.forEach((b, bi) => {
-        const bx = (bi - (map.length - 1) / 2) * 7.8;
+        const bx = (bi - (map.length - 1) / 2) * 16.5;
         const isSaray = b.node_type === "saray";
         const floors = b.floors || [];
+        const wallColor = isSaray ? 0xd97706 : 0x3b82f6;
+        const wallMat = new THREE.MeshStandardMaterial({ color: isSaray ? 0xe7d3b0 : 0xcbd5e1, roughness: 0.85 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35 });
+
         const bLabel = makeLabelSprite(b.name, isSaray ? "#fbbf24" : "#60a5fa");
-        bLabel.position.set(bx, floors.length * 2.4 + 2.4, 0);
+        bLabel.position.set(bx, floors.length * 3.8 + 2.8, 0);
         scene.add(bLabel);
 
         floors.forEach((fl, fi) => {
-          const fy = fi * 2.4;
-          // Open floor slab + corner pillars so player can walk inside
-          const slab = new THREE.Mesh(
-            new THREE.BoxGeometry(5.8, 0.16, 4.6),
-            new THREE.MeshStandardMaterial({ color: isSaray ? 0x451a03 : 0x0f2547 })
-          );
-          slab.position.set(bx, fy + 0.08, 0);
-          scene.add(slab);
-
-          const pillarGeo = new THREE.BoxGeometry(0.22, 2.3, 0.22);
-          const pillarMat = new THREE.MeshStandardMaterial({
-            color: isSaray ? 0xd97706 : 0x3b82f6,
-            transparent: true,
-            opacity: 0.7
-          });
-          [[-2.7, -2.1], [2.7, -2.1], [-2.7, 2.1], [2.7, 2.1]].forEach(([pxOff, pzOff]) => {
-            const pMesh = new THREE.Mesh(pillarGeo, pillarMat);
-            pMesh.position.set(bx + pxOff, fy + 1.2, pzOff);
-            scene.add(pMesh);
-          });
-
+          const fy = fi * 3.8 + 0.08;
           const rooms = fl.rooms || [];
+          const bWidth = Math.max(11, rooms.length * 4.4);
+          const bDepth = 8.4;
+
+          // Warm wooden floor + roof slab
+          const floorSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(bWidth, 0.16, bDepth),
+            new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.8 })
+          );
+          floorSlab.position.set(bx, fy, 0);
+          scene.add(floorSlab);
+
+          const ceiling = new THREE.Mesh(
+            new THREE.BoxGeometry(bWidth + 0.4, 0.22, bDepth + 0.4),
+            new THREE.MeshStandardMaterial({ color: wallColor })
+          );
+          ceiling.position.set(bx, fy + 3.65, 0);
+          scene.add(ceiling);
+
+          // Back wall & Side walls
+          const backWall = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 3.6, 0.25), wallMat);
+          backWall.position.set(bx, fy + 1.8, -bDepth / 2);
+          const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
+          leftWall.position.set(bx - bWidth / 2, fy + 1.8, 0);
+          const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
+          rightWall.position.set(bx + bWidth / 2, fy + 1.8, 0);
+          scene.add(backWall, leftWall, rightWall);
+
+          // Front facade with open walk-in doorway in the center
+          const sideFrontW = (bWidth - 3.0) / 2;
+          if (sideFrontW > 0.2) {
+            const flWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
+            flWall.position.set(bx - bWidth / 2 + sideFrontW / 2, fy + 1.8, bDepth / 2);
+            const frWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
+            frWall.position.set(bx + bWidth / 2 - sideFrontW / 2, fy + 1.8, bDepth / 2);
+            scene.add(flWall, frWall);
+          }
+
+          // Rooms inside the building with divider walls & real desks
           rooms.forEach((rm, ri) => {
-            const rx = bx + (ri - (rooms.length - 1) / 2) * 1.65;
-            const rMesh = new THREE.Mesh(
-              new THREE.BoxGeometry(1.15, 0.75, 1.5),
-              new THREE.MeshStandardMaterial({
-                color: 0x5eead4,
-                emissive: 0x0d9488,
-                emissiveIntensity: 0.4
-              })
-            );
-            rMesh.position.set(rx, fy + 0.55, 0);
-            rMesh.userData = { targetId: rm.main_masa_id || rm.id, label: `${b.name} / ${rm.name}` };
-            scene.add(rMesh);
-            clickTargets.push(rMesh);
+            const roomSpan = bWidth / Math.max(1, rooms.length);
+            const rx = bx - bWidth / 2 + roomSpan * (ri + 0.5);
+            if (ri > 0) {
+              const divX = bx - bWidth / 2 + roomSpan * ri;
+              const divWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.4, bDepth * 0.65), wallMat);
+              divWall.position.set(divX, fy + 1.7, -bDepth * 0.15);
+              scene.add(divWall);
+            }
+            const targetId = rm.main_masa_id || rm.id;
+            const roomTitle = `${b.name} / ${rm.name}`;
+            const screenTarget = addOfficeDesk(rx, fy + 0.08, -1.2, roomTitle, targetId);
+            clickTargets.push(screenTarget);
 
             const rLabel = makeLabelSprite(rm.name, "#5eead4");
-            rLabel.scale.set(1.8, 0.45, 1);
-            rLabel.position.set(rx, fy + 1.45, 0);
+            rLabel.scale.set(2.4, 0.55, 1);
+            rLabel.position.set(rx, fy + 2.35, -1.2);
             scene.add(rLabel);
           });
         });
 
         if (isSaray) {
           const dome = new THREE.Mesh(
-            new THREE.ConeGeometry(2.2, 1.5, 8),
-            new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
+            new THREE.ConeGeometry(3.2, 2.2, 12),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 })
           );
-          dome.position.set(bx, floors.length * 2.4 + 0.85, 0);
+          dome.position.set(bx, floors.length * 3.8 + 1.2, 0);
           scene.add(dome);
         }
       });
@@ -798,6 +939,7 @@ GUI_HTML = """<!DOCTYPE html>
         const k = e.key.toLowerCase();
         keys[k] = true;
         if (k === "v") setCamMode(camMode === "tps" ? "fps" : "tps");
+        if (k === "f") document.getElementById("btn-fullscreen-3d").click();
         if (k === "e" && hoveredTarget) openTarget(hoveredTarget);
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       };
@@ -837,6 +979,14 @@ GUI_HTML = """<!DOCTYPE html>
         if (hits.length) openTarget(hits[0].object);
       };
 
+      const onResize = () => {
+        const nw = container.clientWidth || window.innerWidth;
+        const nh = container.clientHeight || (window.innerHeight - 48);
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      };
+      window.addEventListener("resize", onResize);
       window.addEventListener("keydown", onKeyDown);
       window.addEventListener("keyup", onKeyUp);
       dom.addEventListener("mousedown", onMouseDown);
@@ -879,11 +1029,11 @@ GUI_HTML = """<!DOCTYPE html>
 
         const len = Math.hypot(mx, mz);
         if (len > 0.001) {
-          playerRig.position.x = Math.max(-15, Math.min(15, playerRig.position.x + (mx / len) * speed));
-          playerRig.position.z = Math.max(-12, Math.min(12, playerRig.position.z + (mz / len) * speed));
+          playerRig.position.x = Math.max(-70, Math.min(70, playerRig.position.x + (mx / len) * speed));
+          playerRig.position.z = Math.max(-70, Math.min(70, playerRig.position.z + (mz / len) * speed));
         }
         if (my !== 0) {
-          playerRig.position.y = Math.max(0, Math.min(10, playerRig.position.y + my * speed));
+          playerRig.position.y = Math.max(0, Math.min(18, playerRig.position.y + my * speed));
         }
 
         avatarGroup.rotation.y = yaw;
@@ -922,6 +1072,7 @@ GUI_HTML = """<!DOCTYPE html>
       renderer.setAnimationLoop(animate);
       twinCleanup = () => {
         renderer.setAnimationLoop(null);
+        window.removeEventListener("resize", onResize);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
         window.removeEventListener("mouseup", onMouseUp);
