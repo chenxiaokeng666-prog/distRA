@@ -91,6 +91,34 @@ class RoomMessage:
 
 
 @dataclass(frozen=True, slots=True)
+class StaffAgent:
+    """A persistent AI staff member with assigned room, desk, model, and task."""
+
+    id: str
+    name: str
+    title: str
+    model: str
+    ollama_url: str
+    oda_path: str
+    masa_name: str
+    task_prompt: str
+    created_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "title": self.title,
+            "model": self.model,
+            "ollama_url": self.ollama_url,
+            "oda_path": self.oda_path,
+            "masa_name": self.masa_name,
+            "task_prompt": self.task_prompt,
+            "created_at": self.created_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class Node:
     """A spatial or document entity in the distRA hierarchy."""
 
@@ -270,6 +298,18 @@ class DistraKernel:
                     actor_kind TEXT NOT NULL DEFAULT 'human',
                     kind TEXT NOT NULL DEFAULT 'note',
                     content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS staff_agents (
+                    id TEXT PRIMARY KEY,
+                    name TEXT UNIQUE NOT NULL,
+                    title TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    ollama_url TEXT NOT NULL DEFAULT 'http://127.0.0.1:11434',
+                    oda_path TEXT NOT NULL,
+                    masa_name TEXT NOT NULL DEFAULT 'main',
+                    task_prompt TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
                 """
@@ -1124,3 +1164,108 @@ class DistraKernel:
             ]
         finally:
             conn.close()
+
+    # ------------------------------------------------------------------
+    # Persistent AI Staff Registry
+    # ------------------------------------------------------------------
+    def save_staff_agent(
+        self,
+        *,
+        name: str,
+        title: str,
+        model: str,
+        oda_path: str,
+        masa_name: str,
+        task_prompt: str,
+        ollama_url: str = "http://127.0.0.1:11434",
+        by_actor: str = "egemen",
+    ) -> StaffAgent:
+        clean_name = name.strip()
+        if not clean_name:
+            raise KernelError("Personel adı boş olamaz.")
+        now = _now_iso()
+        agent_id = uuid.uuid4().hex[:12]
+        with self._tx() as conn:
+            existing = conn.execute(
+                "SELECT id FROM staff_agents WHERE name = ?", (clean_name,)
+            ).fetchone()
+            if existing is not None:
+                conn.execute(
+                    """
+                    UPDATE staff_agents
+                    SET title = ?, model = ?, ollama_url = ?, oda_path = ?, masa_name = ?, task_prompt = ?
+                    WHERE id = ?
+                    """,
+                    (title, model, ollama_url, oda_path, masa_name, task_prompt, existing["id"]),
+                )
+                aid = existing["id"]
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO staff_agents (id, name, title, model, ollama_url, oda_path, masa_name, task_prompt, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (agent_id, clean_name, title, model, ollama_url, oda_path, masa_name, task_prompt, now),
+                )
+                aid = agent_id
+            self._audit(conn, by_actor, "save_staff", aid, f"{clean_name} ({model})")
+            row = conn.execute("SELECT * FROM staff_agents WHERE id = ?", (aid,)).fetchone()
+            assert row is not None
+            return StaffAgent(
+                id=row["id"],
+                name=row["name"],
+                title=row["title"],
+                model=row["model"],
+                ollama_url=row["ollama_url"],
+                oda_path=row["oda_path"],
+                masa_name=row["masa_name"],
+                task_prompt=row["task_prompt"],
+                created_at=row["created_at"],
+            )
+
+    def list_staff_agents(self) -> list[StaffAgent]:
+        conn = self._connect_readonly()
+        try:
+            rows = conn.execute("SELECT * FROM staff_agents ORDER BY created_at").fetchall()
+            return [
+                StaffAgent(
+                    id=r["id"],
+                    name=r["name"],
+                    title=r["title"],
+                    model=r["model"],
+                    ollama_url=r["ollama_url"],
+                    oda_path=r["oda_path"],
+                    masa_name=r["masa_name"],
+                    task_prompt=r["task_prompt"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
+        finally:
+            conn.close()
+
+    def get_staff_agent(self, name: str) -> StaffAgent:
+        conn = self._connect_readonly()
+        try:
+            row = conn.execute("SELECT * FROM staff_agents WHERE name = ?", (name,)).fetchone()
+            if row is None:
+                raise KernelError(f"Kayıtlı personel bulunamadı: {name}")
+            return StaffAgent(
+                id=row["id"],
+                name=row["name"],
+                title=row["title"],
+                model=row["model"],
+                ollama_url=row["ollama_url"],
+                oda_path=row["oda_path"],
+                masa_name=row["masa_name"],
+                task_prompt=row["task_prompt"],
+                created_at=row["created_at"],
+            )
+        finally:
+            conn.close()
+
+    def delete_staff_agent(self, name: str, *, by_actor: str = "egemen") -> bool:
+        with self._tx() as conn:
+            cur = conn.execute("DELETE FROM staff_agents WHERE name = ?", (name,))
+            self._audit(conn, by_actor, "delete_staff", None, name)
+            return cur.rowcount > 0

@@ -11,12 +11,14 @@ from __future__ import annotations
 import json
 import threading
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from .kernel import DistraKernel, KernelError
+from .medicavet_team import MEDICAVET_ROLES, ensure_medicavet_building
 from .ollama_agent import OllamaError, run_ollama_agent
-from .ontology import NodeType, OntologyError
+from .ontology import NodeType, OntologyError, Role
 
 GUI_HTML = """<!DOCTYPE html>
 <html lang="tr">
@@ -75,26 +77,61 @@ GUI_HTML = """<!DOCTYPE html>
   <header>
     <div class="brand">distRA Spatial Desktop</div>
     <div class="breadcrumbs" id="breadcrumbs"></div>
-    <button class="agent-btn" id="run-agent-btn">AI Ajanı Çalıştır</button>
+    <button class="crumb" id="tab-spaces-btn" style="border-color:var(--accent);color:var(--accent);">Mekânlar</button>
+    <button class="crumb" id="tab-staff-btn">Personel &amp; AI</button>
+    <button class="agent-btn" id="run-agent-btn">Demo Ajan</button>
     <div class="hint">Aktör: <strong id="actor-label"></strong></div>
   </header>
   <main>
     <div class="canvas" id="canvas">
-      <div class="toolbar" id="toolbar"></div>
-      <div id="agent-trace-box" style="display:none;background:#0e1726;border:1px solid #2563eb;border-radius:10px;padding:12px;margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="color:#60a5fa;font-size:13px;">Ajan Çalışma Adımları (Tıklayıp İncele)</strong>
-          <button class="crumb" onclick="document.getElementById('agent-trace-box').style.display='none'">Kapat</button>
+      <div id="spaces-view">
+        <div class="toolbar" id="toolbar"></div>
+        <div id="agent-trace-box" style="display:none;background:#0e1726;border:1px solid #2563eb;border-radius:10px;padding:12px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="color:#60a5fa;font-size:13px;">Ajan Çalışma Adımları (Tıklayıp İncele)</strong>
+            <button class="crumb" onclick="document.getElementById('agent-trace-box').style.display='none'">Kapat</button>
+          </div>
+          <div id="agent-trace-steps" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          <div id="agent-trace-final" class="hint" style="margin-top:8px;"></div>
         </div>
-        <div id="agent-trace-steps" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-        <div id="agent-trace-final" class="hint" style="margin-top:8px;"></div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+          <input id="ollama-model" value="qwen2.5:1.5b" placeholder="Ollama model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;" />
+          <input id="ollama-task" placeholder="Ollama ajanına anlık görev ver..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
+          <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
+        </div>
+        <div id="content"></div>
       </div>
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-        <input id="ollama-model" value="qwen2.5:7b" placeholder="Ollama model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;" />
-        <input id="ollama-task" placeholder="Ollama ajanına görev ver (ör. Odada yeni bir masa at ve özet evrakı yaz)..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
-        <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
+
+      <div id="staff-view" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;font-size:18px;">Personel, Yetki &amp; AI Entegrasyonu</h2>
+          <button class="new-btn" id="seed-medicavet-btn">Medicavet 4'lü Ekibi Yükle</button>
+        </div>
+        <div class="list-item" id="ai-status-box" style="margin-bottom:14px;">Ollama modelleri kontrol ediliyor...</div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
+          <h3 style="margin-bottom:10px;">Yeni AI Personel Oluştur &amp; Yetkilendir</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px;">
+            <input id="st-name" placeholder="Personel adı (ör. ajan-kg)" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <input id="st-title" placeholder="Ünvan (ör. KG Personeli)" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <select id="st-model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;"><option value="qwen2.5:1.5b">qwen2.5:1.5b</option><option value="qwen2.5:7b">qwen2.5:7b</option></select>
+            <input id="st-url" value="http://127.0.0.1:11434" placeholder="Ollama URL" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <input id="st-oda" placeholder="Oda yolu (/turkiye/disk0/...)" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <input id="st-masa" value="main" placeholder="Masa adı" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <input id="st-scope" placeholder="Yetki alanı yolu (isteğe bağlı)" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            <select id="st-role" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;">
+              <option value="">(Yetki rolü seç)</option>
+              <option value="egemen">egemen (Tam egemenlik)</option>
+              <option value="sahip">sahip (Bina/Kat/Oda)</option>
+              <option value="esya_sahibi">esya_sahibi (Masa/Dolap)</option>
+              <option value="ziyaretci">ziyaretci (Sadece okuma)</option>
+            </select>
+          </div>
+          <textarea id="st-prompt" placeholder="Personelin kalıcı görev tanımı..." style="min-height:70px;margin-bottom:8px;"></textarea>
+          <button class="new-btn" id="save-staff-btn">Personeli Kaydet</button>
+        </div>
+        <h3>Kayıtlı AI Personeller</h3>
+        <div id="staff-list"></div>
       </div>
-      <div id="content"></div>
     </div>
     <aside>
       <div>
@@ -397,6 +434,126 @@ GUI_HTML = """<!DOCTYPE html>
       }
     };
 
+    function switchTab(tab) {
+      const sp = document.getElementById("spaces-view");
+      const st = document.getElementById("staff-view");
+      const b1 = document.getElementById("tab-spaces-btn");
+      const b2 = document.getElementById("tab-staff-btn");
+      if (tab === "staff") {
+        sp.style.display = "none"; st.style.display = "block";
+        b2.style.borderColor = "var(--accent)"; b2.style.color = "var(--accent)";
+        b1.style.borderColor = "var(--border)"; b1.style.color = "var(--text)";
+        loadStaffView();
+      } else {
+        st.style.display = "none"; sp.style.display = "block";
+        b1.style.borderColor = "var(--accent)"; b1.style.color = "var(--accent)";
+        b2.style.borderColor = "var(--border)"; b2.style.color = "var(--text)";
+      }
+    }
+    document.getElementById("tab-spaces-btn").onclick = () => switchTab("spaces");
+    document.getElementById("tab-staff-btn").onclick = () => switchTab("staff");
+
+    async function loadStaffView() {
+      try {
+        const m = await api("/api/gui/models");
+        const box = document.getElementById("ai-status-box");
+        const sel = document.getElementById("st-model");
+        if (m.models && m.models.length) {
+          box.innerHTML = `<strong style="color:var(--accent)">Ollama Bağlı:</strong> ${m.models.join(", ")}`;
+          sel.innerHTML = m.models.map(x => `<option value="${x}">${x}</option>`).join("");
+        } else {
+          box.innerHTML = `<strong style="color:var(--gold)">Ollama yanıt vermedi:</strong> ${m.error || "Model bulunamadı"}`;
+        }
+      } catch (e) {}
+
+      const data = await api("/api/gui/staff");
+      const list = document.getElementById("staff-list");
+      if (!data.staff.length) {
+        list.innerHTML = `<div class="hint">Henüz kayıtlı personel yok. Yukarıdan oluşturabilir veya "Medicavet 4'lü Ekibi Yükle"ye basabilirsiniz.</div>`;
+        return;
+      }
+      list.innerHTML = "";
+      data.staff.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.style.display = "flex";
+        div.style.justifyContent = "space-between";
+        div.style.alignItems = "center";
+        div.style.gap = "10px";
+        div.innerHTML = `
+          <div>
+            <strong>${s.title}</strong> (<code>${s.name}</code>) &bull; <span style="color:var(--accent)">${s.model}</span><br/>
+            <span class="hint">Oda: ${s.oda_path} | Masa: ${s.masa_name}</span><br/>
+            <span class="hint">${s.task_prompt}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="new-btn" data-run="${s.name}">Çalıştır</button>
+            <button class="crumb" style="color:var(--danger)" data-del="${s.name}">Sil</button>
+          </div>`;
+        div.querySelector(`[data-run="${s.name}"]`).onclick = async (ev) => {
+          const b = ev.target;
+          b.textContent = "Çalışıyor..."; b.disabled = true;
+          try {
+            const res = await api("/api/gui/staff/run", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: s.name })
+            });
+            switchTab("spaces");
+            const box = document.getElementById("agent-trace-box");
+            document.getElementById("agent-trace-steps").innerHTML = (res.trace || []).map(t =>
+              t.type === "tool" ? `<span class="crumb">${t.step}. ${t.tool} (${t.ok ? "OK" : "HATA"})</span>` : `<span class="crumb">${t.step}. Bitti</span>`
+            ).join("");
+            document.getElementById("agent-trace-final").textContent = res.final || "";
+            box.style.display = "block";
+            load(state.current_id);
+          } catch (err) { alert(err.message); }
+          finally { b.textContent = "Çalıştır"; b.disabled = false; }
+        };
+        div.querySelector(`[data-del="${s.name}"]`).onclick = async () => {
+          await api("/api/gui/staff/delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: s.name })
+          });
+          loadStaffView();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById("save-staff-btn").onclick = async () => {
+      try {
+        await api("/api/gui/staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("st-name").value,
+            title: document.getElementById("st-title").value,
+            model: document.getElementById("st-model").value,
+            ollama_url: document.getElementById("st-url").value,
+            oda_path: document.getElementById("st-oda").value,
+            masa_name: document.getElementById("st-masa").value,
+            scope_path: document.getElementById("st-scope").value,
+            role: document.getElementById("st-role").value,
+            task_prompt: document.getElementById("st-prompt").value
+          })
+        });
+        loadStaffView();
+      } catch (err) { alert(err.message); }
+    };
+
+    document.getElementById("seed-medicavet-btn").onclick = async () => {
+      try {
+        await api("/api/gui/staff/seed-medicavet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: document.getElementById("st-model").value || "qwen2.5:1.5b" })
+        });
+        loadStaffView();
+      } catch (err) { alert(err.message); }
+    };
+
     load(null);
   </script>
 </body>
@@ -544,6 +701,20 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     self._send_json(400, {"error": str(exc)})
                 return
 
+            if self.path == "/api/gui/models":
+                try:
+                    with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3.0) as resp:
+                        tags = json.loads(resp.read().decode("utf-8"))
+                    models = [m["name"] for m in tags.get("models", [])]
+                    self._send_json(200, {"models": models})
+                except Exception as exc:
+                    self._send_json(200, {"models": [], "error": str(exc)})
+                return
+
+            if self.path == "/api/gui/staff":
+                self._send_json(200, {"staff": [s.to_dict() for s in kernel.list_staff_agents()]})
+                return
+
             self._send_json(404, {"error": "Not found"})
 
         def do_POST(self) -> None:  # noqa: N802
@@ -592,11 +763,69 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     res = run_ollama_agent(
                         kernel,
                         task=data["task"],
-                        model=data.get("model", "qwen2.5:7b"),
+                        model=data.get("model", "qwen2.5:1.5b"),
                         actor=data.get("actor", "ollama-ajan"),
                         current_path=cur_path,
                     )
                     self._send_json(200, res)
+                    return
+                if self.path == "/api/gui/staff":
+                    staff = kernel.save_staff_agent(
+                        name=data["name"],
+                        title=data.get("title") or data["name"],
+                        model=data.get("model", "qwen2.5:1.5b"),
+                        ollama_url=data.get("ollama_url", "http://127.0.0.1:11434"),
+                        oda_path=data["oda_path"],
+                        masa_name=data.get("masa_name", "main"),
+                        task_prompt=data["task_prompt"],
+                    )
+                    if data.get("scope_path") and data.get("role"):
+                        target = kernel.resolve_path(data["scope_path"])
+                        kernel.grant_access(target.id, staff.name, Role(data["role"]), by_actor="egemen")
+                    self._send_json(200, staff.to_dict())
+                    return
+                if self.path == "/api/gui/staff/delete":
+                    ok = kernel.delete_staff_agent(data["name"])
+                    self._send_json(200, {"deleted": ok})
+                    return
+                if self.path == "/api/gui/staff/run":
+                    staff = kernel.get_staff_agent(data["name"])
+                    res = run_ollama_agent(
+                        kernel,
+                        task=staff.task_prompt,
+                        model=staff.model,
+                        actor=staff.name,
+                        current_path=staff.oda_path,
+                        ollama_url=staff.ollama_url,
+                    )
+                    self._send_json(200, res)
+                    return
+                if self.path == "/api/gui/staff/seed-medicavet":
+                    model = data.get("model", "qwen2.5:1.5b")
+                    room_paths = ensure_medicavet_building(kernel)
+                    saved = []
+                    prev_evrak = ""
+                    for r in MEDICAVET_ROLES:
+                        oda_p = room_paths[r.oda_name]
+                        prompt = r.task_template.format(
+                            oda_path=oda_p,
+                            masa_name=r.masa_name,
+                            evrak_name=r.evrak_name,
+                            prev_evrak_path=prev_evrak,
+                        )
+                        s = kernel.save_staff_agent(
+                            name=r.actor,
+                            title=r.title,
+                            model=model,
+                            oda_path=oda_p,
+                            masa_name=r.masa_name,
+                            task_prompt=prompt,
+                        )
+                        oda_node = kernel.resolve_path(oda_p)
+                        kernel.grant_access(oda_node.id, r.actor, Role.SAHIP, by_actor="egemen")
+                        prev_evrak = f"{oda_p}/{r.masa_name}/{r.evrak_name}"
+                        saved.append(s.to_dict())
+                    self._send_json(200, {"seeded": saved})
                     return
                 self._send_json(404, {"error": "Not found"})
             except (KernelError, OntologyError, OllamaError, KeyError, ValueError) as exc:

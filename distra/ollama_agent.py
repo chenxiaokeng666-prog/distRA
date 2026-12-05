@@ -189,7 +189,7 @@ def run_ollama_agent(
             "tools": OLLAMA_TOOLS,
             "stream": False,
             "keep_alive": "2m",
-            "options": {"num_ctx": 4096, "temperature": 0.1},
+            "options": {"num_ctx": 2048, "num_predict": 220, "temperature": 0.1},
         }
         req = urllib.request.Request(
             endpoint,
