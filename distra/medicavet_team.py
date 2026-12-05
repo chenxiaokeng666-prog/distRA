@@ -106,11 +106,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Aşağıdaki 4 satırı gerçek ölçüm değerleriyle doldur (ekstra açıklama yazma):\n"
-            "1. HPLC Etken Madde Saflık Oranı (%98.0 - %101.0): ...\n"
-            "2. Çözelti pH (6.0 - 7.5) ve Berraklık Testi: ...\n"
-            "3. Mikrobiyolojik Sterilite & Endotoksin (< 0.25 EU/mL): ...\n"
-            "4. 40°C / %75 RH 3 Aylık Stabilite (kalan etken madde >= %95): ..."
+            "Aşağıdaki 4 satırı belirtilen biçimde gerçek ölçüm değerleriyle doldur (ekstra açıklama yazma):\n"
+            "1. HPLC Etken Madde Saflık Oranı (ör. %99.4): ...\n"
+            "2. Çözelti pH ve Berraklık Testi (ör. pH 6.8, Berrak): ...\n"
+            "3. Mikrobiyolojik Sterilite & Endotoksin (ör. Steril, <0.15 EU/mL): ...\n"
+            "4. 40°C / %75 RH 3 Aylık Stabilite (ör. %97.8 Kalan Etken Madde, Uygun): ..."
         ),
     ),
     DepartmentRole(
@@ -122,10 +122,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
             "Doğrudan '1.' maddeden başla, GMP proses aralıklarına uygun değerler yaz:\n"
-            "1. 0.22 Mikron Steril Filtrasyon (1.0-2.5 bar / 2-5 L/dk): ...\n"
-            "2. Dolum Sıcaklığı (18-25°C) ve Azot Başlık Gazı (< %2 O2): ...\n"
-            "3. Reaktör Karıştırma Devri (150-300 RPM) ve Süresi (dk): ...\n"
-            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (±%5): ..."
+            "1. 0.22 Mikron Steril Filtrasyon (ör. 1.8 bar, 3.5 L/dk): ...\n"
+            "2. Dolum Sıcaklığı ve Azot Başlık Gazı (ör. 21°C, %0.8 O2): ...\n"
+            "3. Reaktör Karıştırma Devri ve Süresi (ör. 220 RPM, 45 dk): ...\n"
+            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (ör. ±%3): ..."
         ),
     ),
     DepartmentRole(
