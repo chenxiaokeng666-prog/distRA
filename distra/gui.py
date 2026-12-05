@@ -1905,6 +1905,7 @@ GUI_HTML = """<!DOCTYPE html>
       };
       const onKeyUp = (e) => { keys[e.key.toLowerCase()] = false; };
       let lastFreeX = null, lastFreeY = null;
+      let vmPointerFallback = false, pointerSpikeCount = 0;
       function anyModalOpen() {
         return (
           infoModal.style.display === "block" ||
@@ -1920,38 +1921,47 @@ GUI_HTML = """<!DOCTYPE html>
       const onMouseUp = () => { dragging = false; };
       const onMouseMove = (e) => {
         if (document.pointerLockElement === dom) {
-          // Filter QEMU/Boxes usb-tablet absolute-warp spikes & clamp per-frame delta
-          if (Math.abs(e.movementX) > 220 || Math.abs(e.movementY) > 220) return;
-          const dx = Math.max(-35, Math.min(35, e.movementX));
-          const dy = Math.max(-35, Math.min(35, e.movementY));
-          yaw -= dx * 0.002;
-          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.002));
+          // Detect QEMU/Boxes usb-tablet warp spikes and switch to smooth absolute free-look
+          if (Math.abs(e.movementX) > 65 || Math.abs(e.movementY) > 65) {
+            pointerSpikeCount += 1;
+            if (pointerSpikeCount >= 2) {
+              vmPointerFallback = true;
+              lastFreeX = null; lastFreeY = null;
+              if (document.exitPointerLock) document.exitPointerLock();
+            }
+            return;
+          }
+          pointerSpikeCount = 0;
+          const dx = Math.max(-22, Math.min(22, e.movementX));
+          const dy = Math.max(-22, Math.min(22, e.movementY));
+          yaw -= dx * 0.0017;
+          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.0017));
           return;
         }
         if (anyModalOpen()) { lastFreeX = null; lastFreeY = null; return; }
         if (dragging) {
           moved = true;
-          const dx = Math.max(-45, Math.min(45, e.clientX - px));
-          const dy = Math.max(-45, Math.min(45, e.clientY - py));
-          yaw -= dx * 0.005;
-          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.005));
+          const dx = Math.max(-28, Math.min(28, e.clientX - px));
+          const dy = Math.max(-28, Math.min(28, e.clientY - py));
+          yaw -= dx * 0.0038;
+          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.0038));
           px = e.clientX; py = e.clientY;
           return;
         }
         // Free FPS look even if user walked with WASD before clicking/dragging
         if (camMode === "fps" && e.target === dom) {
           if (lastFreeX !== null && lastFreeY !== null) {
-            const dx = Math.max(-35, Math.min(35, e.clientX - lastFreeX));
-            const dy = Math.max(-35, Math.min(35, e.clientY - lastFreeY));
-            yaw -= dx * 0.003;
-            pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.003));
+            const dx = Math.max(-24, Math.min(24, e.clientX - lastFreeX));
+            const dy = Math.max(-24, Math.min(24, e.clientY - lastFreeY));
+            yaw -= dx * 0.0024;
+            pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.0024));
           }
           lastFreeX = e.clientX;
           lastFreeY = e.clientY;
         }
       };
       const onDblClick = () => {
-        if (dom.requestPointerLock) dom.requestPointerLock();
+        if (!vmPointerFallback && dom.requestPointerLock) dom.requestPointerLock();
       };
       const onWheel = (e) => {
         e.preventDefault();
@@ -1970,7 +1980,7 @@ GUI_HTML = """<!DOCTYPE html>
         const hits = raycaster.intersectObjects(clickTargets);
         if (hits.length) {
           openTarget(hits[0].object);
-        } else if (camMode === "fps" && document.pointerLockElement !== dom && dom.requestPointerLock) {
+        } else if (!vmPointerFallback && camMode === "fps" && document.pointerLockElement !== dom && dom.requestPointerLock) {
           dom.requestPointerLock();
         }
       };
