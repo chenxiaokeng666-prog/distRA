@@ -91,11 +91,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="gmp-parti-onay.txt",
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
-            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut teknik cümle olsun:\n"
+            "Doğrudan '1.' maddeden başla, her maddede mutlaka sayısal değer ver (ör. +15 Pa, Lot #H-412):\n"
             "1. Temiz Oda & Basınç Farkı (Pa)\n"
-            "2. Hammadde Lot İzlenebilirliği\n"
-            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma Kontrolü\n"
-            "4. Parti Serbest Bırakma Ön Kararı"
+            "2. Hammadde Lot İzlenebilirliği (Lot No)\n"
+            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma Kontrolü (ppm)\n"
+            "4. Parti Serbest Bırakma Ön Kararı (Onay / Şartlı)"
         ),
     ),
     DepartmentRole(
@@ -106,11 +106,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut ölçüm cümlesi olsun:\n"
+            "Doğrudan '1.' maddeden başla, her maddede mutlaka ölçüm sayısı ver (ör. %98.7, pH 6.8, <0.25 EU/mL):\n"
             "1. HPLC Etken Madde Saflık Oranı (%)\n"
             "2. Çözelti pH ve Berraklık Testi\n"
-            "3. Mikrobiyolojik Sterilite & Endotoksin Sonucu\n"
-            "4. 40°C / %75 RH Hızlandırılmış Stabilite Yorumu"
+            "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL)\n"
+            "4. 40°C / %75 RH 3 Aylık Hızlandırılmış Stabilite"
         ),
     ),
     DepartmentRole(
@@ -121,11 +121,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut proses cümlesi olsun:\n"
-            "1. 0.22 Mikron Steril Filtrasyon Basınç/Akış Parametresi\n"
-            "2. Dolum Sıcaklığı ve Azot Başlık Gazı Kontrolü\n"
-            "3. Reaktör Karıştırma Devri (RPM) ve Süresi\n"
-            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı"
+            "Doğrudan '1.' maddeden başla, her maddede mutlaka proses sayısı ver (ör. 1.4 bar, 22°C, 180 RPM):\n"
+            "1. 0.22 Mikron Steril Filtrasyon Basınç/Akış (bar / L/dk)\n"
+            "2. Dolum Sıcaklığı (°C) ve Azot Başlık Gazı (% O2)\n"
+            "3. Reaktör Karıştırma Devri (RPM) ve Süresi (dk)\n"
+            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (%)"
         ),
     ),
     DepartmentRole(
@@ -136,11 +136,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut dış ticaret cümlesi olsun:\n"
+            "Doğrudan '1.' maddeden başla, her maddede somut ülke adı, gün/ton sayısı ver (ör. Azerbaycan, Irak, Sırbistan, 14 gün):\n"
             "1. Hedef Bölgeler ve Öncelikli Ülkeler (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika)\n"
             "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD) Durumu\n"
-            "3. Soğuk Zincir (2-8°C / 15-25°C) Lojistik ve Gümrük Planı\n"
-            "4. Etken Madde (API) İthalat Tedarik ve Stok Takvimi"
+            "3. Soğuk Zincir (2-8°C / 15-25°C) Lojistik ve Gümrük Süresi\n"
+            "4. Etken Madde (API) İthalat Tedarik Miktarı ve Stok Takvimi"
         ),
     ),
 )

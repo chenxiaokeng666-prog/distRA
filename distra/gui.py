@@ -86,7 +86,8 @@ GUI_HTML = """<!DOCTYPE html>
   <header>
     <div class="brand">distRA Spatial Desktop</div>
     <div class="breadcrumbs" id="breadcrumbs"></div>
-    <button class="crumb" id="tab-spaces-btn" style="border-color:var(--accent);color:var(--accent);">Mekânlar</button>
+    <button class="crumb" id="tab-spaces-btn" style="border-color:var(--accent);color:var(--accent);">Masaüstü</button>
+    <button class="crumb" id="tab-3d-btn">3D Dijital İkiz</button>
     <button class="crumb" id="tab-staff-btn">Personel &amp; AI</button>
     <button class="agent-btn" id="run-agent-btn">Demo Ajan</button>
     <div class="hint">Aktör: <strong id="actor-label"></strong></div>
@@ -118,6 +119,17 @@ GUI_HTML = """<!DOCTYPE html>
         <div class="desk-surface">
           <div id="content"></div>
         </div>
+      </div>
+
+      <div id="twin3d-view" style="display:none;height:100%;min-height:460px;position:relative;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <strong style="color:var(--accent);font-size:15px;">3D Dijital İkiz (Three.js)</strong>
+            <span class="hint" style="margin-left:8px;">Sürükle: döndür &bull; Tekerlek: yakınlaş &bull; Binaya/Odaya tıkla: masasına git</span>
+          </div>
+          <span id="twin3d-status" class="hint"></span>
+        </div>
+        <div id="twin3d-canvas" style="width:100%;height:460px;border-radius:12px;border:1px solid var(--border);background:#070b12;overflow:hidden;"></div>
       </div>
 
       <div id="staff-view" style="display:none;">
@@ -192,6 +204,14 @@ GUI_HTML = """<!DOCTYPE html>
       evrak: `<svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(226,232,240,0.08)" stroke="#e2e8f0" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>`
     };
 
+    function displayName(node) {
+      if (!node || !node.name) return "";
+      if (node.node_type === "evrak") {
+        return node.name.replace(/\.(txt|md|json|log|csv)$/i, "");
+      }
+      return node.name;
+    }
+
     async function api(url, opts) {
       const res = await fetch(url, opts);
       const data = await res.json();
@@ -217,7 +237,7 @@ GUI_HTML = """<!DOCTYPE html>
       data.ancestors.forEach(a => {
         const b = document.createElement("button");
         b.className = "crumb";
-        b.textContent = `${a.node_type}:${a.name}`;
+        b.textContent = `${a.node_type}:${displayName(a)}`;
         b.onclick = () => load(a.id);
         bc.appendChild(b);
       });
@@ -324,7 +344,7 @@ GUI_HTML = """<!DOCTYPE html>
               <div class="icon-box">${ICONS[c.node_type] || ""}</div>
               <div class="node-type">${c.node_type}</div>
             </div>
-            <div class="node-name">${c.name}</div>
+            <div class="node-name">${displayName(c)}</div>
             <div class="node-owner">sahip: ${c.owner}</div>`;
           card.onclick = () => load(c.id);
           card.addEventListener("contextmenu", (e) => {
@@ -508,22 +528,170 @@ GUI_HTML = """<!DOCTYPE html>
 
     function switchTab(tab) {
       const sp = document.getElementById("spaces-view");
+      const d3 = document.getElementById("twin3d-view");
       const st = document.getElementById("staff-view");
       const b1 = document.getElementById("tab-spaces-btn");
+      const b3 = document.getElementById("tab-3d-btn");
       const b2 = document.getElementById("tab-staff-btn");
+      [sp, d3, st].forEach(el => { if (el) el.style.display = "none"; });
+      [b1, b3, b2].forEach(b => {
+        if (!b) return;
+        b.style.borderColor = "var(--border)";
+        b.style.color = "var(--text)";
+      });
       if (tab === "staff") {
-        sp.style.display = "none"; st.style.display = "block";
+        st.style.display = "block";
         b2.style.borderColor = "var(--accent)"; b2.style.color = "var(--accent)";
-        b1.style.borderColor = "var(--border)"; b1.style.color = "var(--text)";
         loadStaffView();
+      } else if (tab === "3d") {
+        d3.style.display = "block";
+        b3.style.borderColor = "var(--accent)"; b3.style.color = "var(--accent)";
+        render3DTwin();
       } else {
-        st.style.display = "none"; sp.style.display = "block";
+        sp.style.display = "block";
         b1.style.borderColor = "var(--accent)"; b1.style.color = "var(--accent)";
-        b2.style.borderColor = "var(--border)"; b2.style.color = "var(--text)";
       }
     }
     document.getElementById("tab-spaces-btn").onclick = () => switchTab("spaces");
+    document.getElementById("tab-3d-btn").onclick = () => switchTab("3d");
     document.getElementById("tab-staff-btn").onclick = () => switchTab("staff");
+
+    let twinAnim = null;
+    async function render3DTwin() {
+      const container = document.getElementById("twin3d-canvas");
+      const statusEl = document.getElementById("twin3d-status");
+      statusEl.textContent = "3D sahne yükleniyor...";
+      if (!window.THREE) {
+        try {
+          await new Promise((res, rej) => {
+            const s = document.createElement("script");
+            s.src = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
+            s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        } catch (e) {
+          statusEl.textContent = "Three.js CDN erişilemedi (çevrimdışı mod).";
+          return;
+        }
+      }
+      if (twinAnim) cancelAnimationFrame(twinAnim);
+      container.innerHTML = "";
+      const data = await api("/api/gui/state");
+      const map = data.world_map || [];
+      statusEl.textContent = `${data.sovereignty ? data.sovereignty.ulke + " • " + data.sovereignty.arazi : "Arazi"} (${map.length} yapı)`;
+
+      const w = container.clientWidth || 720;
+      const h = container.clientHeight || 460;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070b12);
+      const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 200);
+      let theta = 0.7, phi = 0.9, radius = 16;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const dir = new THREE.DirectionalLight(0x5eead4, 1.1);
+      dir.position.set(10, 18, 10);
+      scene.add(dir);
+
+      // Arazi (Land) platform
+      const landGeo = new THREE.BoxGeometry(16, 0.4, 12);
+      const landMat = new THREE.MeshStandardMaterial({ color: 0x132238 });
+      const land = new THREE.Mesh(landGeo, landMat);
+      land.position.y = -0.2;
+      scene.add(land);
+      scene.add(new THREE.GridHelper(16, 16, 0x25334a, 0x182233));
+
+      const clickTargets = [];
+      map.forEach((b, bi) => {
+        const bx = (bi - (map.length - 1) / 2) * 6;
+        const isSaray = b.node_type === "saray";
+        const floors = b.floors || [];
+        floors.forEach((fl, fi) => {
+          const fy = fi * 2.1 + 1.0;
+          const bGeo = new THREE.BoxGeometry(4.2, 1.7, 3.6);
+          const bMat = new THREE.MeshStandardMaterial({
+            color: isSaray ? 0xb45309 : 0x1d4ed8,
+            transparent: true,
+            opacity: 0.35
+          });
+          const bMesh = new THREE.Mesh(bGeo, bMat);
+          bMesh.position.set(bx, fy, 0);
+          scene.add(bMesh);
+
+          const rooms = fl.rooms || [];
+          rooms.forEach((rm, ri) => {
+            const rx = bx + (ri - (rooms.length - 1) / 2) * 1.25;
+            const rGeo = new THREE.BoxGeometry(0.95, 0.95, 1.8);
+            const rMat = new THREE.MeshStandardMaterial({
+              color: 0x5eead4,
+              emissive: 0x0d9488,
+              emissiveIntensity: 0.35
+            });
+            const rMesh = new THREE.Mesh(rGeo, rMat);
+            rMesh.position.set(rx, fy - 0.1, 0);
+            rMesh.userData = { targetId: rm.main_masa_id || rm.id, label: rm.name };
+            scene.add(rMesh);
+            clickTargets.push(rMesh);
+          });
+        });
+
+        if (isSaray) {
+          const dome = new THREE.Mesh(
+            new THREE.ConeGeometry(1.8, 1.4, 8),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
+          );
+          dome.position.set(bx, floors.length * 2.1 + 0.8, 0);
+          scene.add(dome);
+        }
+      });
+
+      // Orbit drag + zoom + click
+      let dragging = false, moved = false, px = 0, py = 0;
+      const dom = renderer.domElement;
+      dom.addEventListener("mousedown", (e) => { dragging = true; moved = false; px = e.clientX; py = e.clientY; });
+      window.addEventListener("mouseup", () => { dragging = false; });
+      dom.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        moved = true;
+        theta -= (e.clientX - px) * 0.008;
+        phi = Math.max(0.3, Math.min(1.4, phi - (e.clientY - py) * 0.008));
+        px = e.clientX; py = e.clientY;
+      });
+      dom.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        radius = Math.max(7, Math.min(28, radius + e.deltaY * 0.01));
+      }, { passive: false });
+      dom.addEventListener("click", (e) => {
+        if (moved) return;
+        const rect = dom.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(clickTargets);
+        if (hits.length) {
+          switchTab("spaces");
+          load(hits[0].object.userData.targetId);
+        }
+      });
+
+      function animate() {
+        camera.position.set(
+          radius * Math.sin(phi) * Math.cos(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.sin(theta)
+        );
+        camera.lookAt(0, 1.5, 0);
+        renderer.render(scene, camera);
+        twinAnim = requestAnimationFrame(animate);
+      }
+      animate();
+    }
 
     async function loadStaffView() {
       try {
