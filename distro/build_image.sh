@@ -46,9 +46,11 @@ podman exec "${CID}" bash -c '
     cp /boot/vmlinuz-${KVER} /tmp/vmlinuz
 
     # Strip unneeded docs/locales/manpages and heavy non-virtio kernel drivers
+    # Keep virtio_net so QEMU user-mode networking + GUI/federation work!
     rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/locale/* /var/cache/apt/* /boot/*
+    find /lib/modules/${KVER}/kernel/drivers/net -mindepth 1 \
+        ! -name 'virtio_net*' ! -name '*failover*' -exec rm -rf {} + 2>/dev/null || true
     rm -rf /lib/modules/${KVER}/kernel/drivers/gpu \
-           /lib/modules/${KVER}/kernel/drivers/net \
            /lib/modules/${KVER}/kernel/drivers/sound \
            /lib/modules/${KVER}/kernel/drivers/media \
            /lib/modules/${KVER}/kernel/drivers/infiniband \

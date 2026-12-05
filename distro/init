@@ -1,5 +1,5 @@
 #!/bin/sh
-# distRA PID 1 init — boots directly into the distRA spatial OS shell.
+# distRA PID 1 init — mounts Arazi, starts GUI + Federation services, and launches shell.
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PYTHONPATH=/opt/distra
@@ -10,10 +10,17 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 
-# Load virtio block & ext4 modules if modular
-for mod in virtio virtio_ring virtio_pci virtio_blk crc16 mbcache jbd2 crc32c_generic ext4; do
+# Load virtio block, net & ext4 modules if modular
+for mod in virtio virtio_ring virtio_pci virtio_blk virtio_net af_packet crc16 mbcache jbd2 crc32c_generic ext4; do
     modprobe "$mod" 2>/dev/null || true
 done
+
+# Bring up loopback and QEMU user-mode network interface (eth0)
+ifconfig lo 127.0.0.1 up 2>/dev/null || true
+if ip link show eth0 >/dev/null 2>&1; then
+    ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>/dev/null || true
+    route add default gw 10.0.2.2 2>/dev/null || true
+fi
 
 echo ""
 echo "=========================================="
@@ -35,10 +42,19 @@ if [ ! -f /arazi/world/registry.db ]; then
     python3 -m distra --root /arazi/world --actor egemen init
 fi
 
+echo "[distRA] Spatial Desktop GUI başlatılıyor (port 8484)..."
+python3 -m distra --root /arazi/world gui --host 0.0.0.0 --port 8484 >/tmp/gui.log 2>&1 &
+GUI_PID=$!
+
+echo "[distRA] Arazi Ağ Sunucusu başlatılıyor (port 7474)..."
+python3 -m distra --root /arazi/world serve --host 0.0.0.0 --port 7474 >/tmp/net.log 2>&1 &
+NET_PID=$!
+
 echo "[distRA] Oturum başlatılıyor (Oda/Masa kabuğu)..."
 python3 -m distra --root /arazi/world --actor egemen shell
 
-echo "[distRA] Arazi senkronize ediliyor ve sistem kapatılıyor..."
+echo "[distRA] Servisler durduruluyor ve arazi senkronize ediliyor..."
+kill "$GUI_PID" "$NET_PID" 2>/dev/null || true
 sync
 umount /arazi 2>/dev/null || true
 umount /proc 2>/dev/null || true

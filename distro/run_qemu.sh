@@ -21,9 +21,13 @@ if [[ -w /dev/kvm ]]; then
     KVM_ARGS=(-enable-kvm -cpu host)
 fi
 
+GUI_HOST_PORT="${DISTRA_GUI_PORT:-18484}"
+NET_HOST_PORT="${DISTRA_NET_PORT:-17474}"
+
 exec qemu-system-x86_64 \
     "${KVM_ARGS[@]}" \
     -m 1024M \
+    -nic "user,model=virtio-net-pci,hostfwd=tcp::${GUI_HOST_PORT}-:8484,hostfwd=tcp::${NET_HOST_PORT}-:7474" \
     -kernel "${OUT_DIR}/vmlinuz" \
     -initrd "${OUT_DIR}/initramfs.cpio.gz" \
     -drive "file=${DISK_IMG},if=virtio,format=raw" \

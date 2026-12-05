@@ -130,8 +130,9 @@ Build a minimal Debian Bookworm kernel + `initramfs` image that boots straight i
 # 1. Build vmlinuz + initramfs.cpio.gz inside Podman
 ./distro/build_image.sh
 
-# 2. Boot in QEMU/KVM with persistent Arazi disk
+# 2. Boot in QEMU/KVM with persistent Arazi disk, live GUI (18484), and Federation Net (17474)
 ./distro/run_qemu.sh
+# Open http://127.0.0.1:18484 in your browser to interact with the VM's Spatial Desktop GUI!
 ```
 
 ---
