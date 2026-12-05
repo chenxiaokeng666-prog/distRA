@@ -106,11 +106,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Yalnızca aşağıdaki 4 satırı belirtilen biçimde doldur ve 4. satırdan sonra dur:\n"
-            "1. HPLC Etken Madde Saflık Oranı (ör. %99.4): ...\n"
-            "2. Çözelti pH ve Berraklık Testi (ör. pH 6.8, Berrak): ...\n"
-            "3. Mikrobiyolojik Sterilite & Endotoksin (ör. Steril, <0.15 EU/mL): ...\n"
-            "4. 40°C / %75 RH 3 Aylık Stabilite (ör. %97.8 Kalan Etken Madde, Uygun): ..."
+            "Doğrudan '1.' maddeden başla, her satırı gerçek ölçüm değerleriyle doldur (ör. %99.4, pH 6.8, <0.15 EU/mL, %97.8 Uygun):\n"
+            "1. HPLC Etken Madde Saflık Oranı (%)\n"
+            "2. Çözelti pH ve Berraklık Testi\n"
+            "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL)\n"
+            "4. 40°C / %75 RH 3 Aylık Stabilite"
         ),
     ),
     DepartmentRole(
@@ -121,11 +121,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, GMP proses aralıklarına uygun değerler yaz:\n"
-            "1. 0.22 Mikron Steril Filtrasyon (ör. 1.8 bar, 3.5 L/dk): ...\n"
-            "2. Dolum Sıcaklığı ve Azot Başlık Gazı (ör. 21°C, %0.8 O2): ...\n"
-            "3. Reaktör Karıştırma Devri ve Süresi (ör. 220 RPM, 45 dk): ...\n"
-            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (ör. ±%3): ..."
+            "Doğrudan '1.' maddeden başla, her satırı somut proses değerleriyle doldur (ör. 1.8 bar, 21°C / %0.8 O2, 220 RPM / 45 dk, ±%3):\n"
+            "1. 0.22 Mikron Steril Filtrasyon (bar / L/dk)\n"
+            "2. Dolum Sıcaklığı (°C) ve Azot Başlık Gazı (% O2)\n"
+            "3. Reaktör Karıştırma Devri (RPM) ve Süresi (dk)\n"
+            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (%)"
         ),
     ),
     DepartmentRole(
