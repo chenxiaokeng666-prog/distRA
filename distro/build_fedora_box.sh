@@ -6,7 +6,9 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${ROOT_DIR}/distro/out"
 mkdir -p "${OUT_DIR}"
 
-bash "${ROOT_DIR}/distro/build_image.sh"
+if [[ "${1:-}" == "--rebuild" || ! -f "${OUT_DIR}/vmlinuz" || ! -f "${OUT_DIR}/initramfs.cpio.gz" ]]; then
+  bash "${ROOT_DIR}/distro/build_image.sh"
+fi
 
 if [ ! -f "${OUT_DIR}/arazi.img" ]; then
   qemu-img create -f raw "${OUT_DIR}/arazi.img" 128M >/dev/null
@@ -40,7 +42,7 @@ podman exec "${CID}" bash -c '
 set timeout=1
 set default=0
 menuentry "distRA Spatial OS (Live + GUI 8484)" {
-    linux /boot/vmlinuz console=tty0 console=ttyS0 root=/dev/ram0 rdinit=/init quiet
+    linux /boot/vmlinuz console=ttyS0 console=tty0 root=/dev/ram0 rdinit=/init nomodeset
     initrd /boot/initramfs.cpio.gz
 }
 GRUB
