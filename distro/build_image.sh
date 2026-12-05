@@ -24,7 +24,15 @@ podman exec "${CID}" bash -c '
         busybox-static \
         kmod \
         python3 \
-        ca-certificates
+        ca-certificates \
+        xserver-xorg-core \
+        xserver-xorg-input-libinput \
+        xserver-xorg-video-fbdev \
+        xserver-xorg-video-vesa \
+        xinit \
+        openbox \
+        chromium \
+        fonts-dejavu-core
     rm -rf /var/lib/apt/lists/*
 '
 
@@ -50,8 +58,9 @@ podman exec "${CID}" bash -c '
     rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/locale/* /var/cache/apt/* /boot/*
     find /lib/modules/${KVER}/kernel/drivers/net -mindepth 1 \
         ! -name 'virtio_net*' ! -name '*failover*' -exec rm -rf {} + 2>/dev/null || true
-    rm -rf /lib/modules/${KVER}/kernel/drivers/gpu \
-           /lib/modules/${KVER}/kernel/drivers/sound \
+    find /lib/modules/${KVER}/kernel/drivers/gpu/drm -mindepth 1 \
+        ! -name 'virtio*' ! -name 'qxl*' ! -name 'bochs*' ! -name 'tiny*' -exec rm -rf {} + 2>/dev/null || true
+    rm -rf /lib/modules/${KVER}/kernel/drivers/sound \
            /lib/modules/${KVER}/kernel/drivers/media \
            /lib/modules/${KVER}/kernel/drivers/infiniband \
            /lib/modules/${KVER}/kernel/drivers/scsi \

@@ -10,8 +10,8 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 
-# Load virtio block, net & ext4 modules if modular
-for mod in virtio virtio_ring virtio_pci virtio_blk virtio_net af_packet crc16 mbcache jbd2 crc32c_generic ext4; do
+# Load virtio block, net, gpu & ext4 modules if modular
+for mod in virtio virtio_ring virtio_pci virtio_blk virtio_net virtio_gpu bochs-drm qxl af_packet crc16 mbcache jbd2 crc32c_generic ext4; do
     modprobe "$mod" 2>/dev/null || true
 done
 
@@ -49,6 +49,18 @@ GUI_PID=$!
 echo "[distRA] Arazi Ağ Sunucusu başlatılıyor (port 7474)..."
 python3 -m distra --root /arazi/world serve --host 0.0.0.0 --port 7474 >/tmp/net.log 2>&1 &
 NET_PID=$!
+
+if command -v startx >/dev/null 2>&1 && command -v chromium >/dev/null 2>&1; then
+    echo "[distRA] Grafik Masaüstü ve 3D Arayüz başlatılıyor (Xorg + Chromium WebGL)..."
+    sleep 2
+    cat <<'XINIT' >/root/.xinitrc
+#!/bin/sh
+openbox &
+exec chromium --no-sandbox --kiosk --start-maximized --enable-webgl --ignore-gpu-blocklist --use-gl=angle --use-angle=swiftshader --disable-dev-shm-usage --no-first-run http://127.0.0.1:8484/
+XINIT
+    chmod +x /root/.xinitrc
+    HOME=/root startx /root/.xinitrc -- :0 vt1 >/tmp/xorg.log 2>&1 || true
+fi
 
 echo "[distRA] Oturum başlatılıyor (Oda/Masa kabuğu)..."
 python3 -m distra --root /arazi/world --actor egemen shell

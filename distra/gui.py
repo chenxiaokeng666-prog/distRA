@@ -744,8 +744,14 @@ GUI_HTML = """<!DOCTYPE html>
         try {
           await new Promise((res, rej) => {
             const s = document.createElement("script");
-            s.src = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
-            s.onload = res; s.onerror = rej;
+            s.src = "/three.min.js";
+            s.onload = res;
+            s.onerror = () => {
+              const s2 = document.createElement("script");
+              s2.src = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
+              s2.onload = res; s2.onerror = rej;
+              document.head.appendChild(s2);
+            };
             document.head.appendChild(s);
           });
         } catch (e) {
@@ -2290,6 +2296,18 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 self.end_headers()
                 self.wfile.write(body)
                 return
+
+            if self.path == "/three.min.js":
+                from pathlib import Path
+                js_path = Path(__file__).resolve().parent / "three.min.js"
+                if js_path.exists():
+                    body = js_path.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
 
             if self.path.startswith("/api/gui/state"):
                 try:
