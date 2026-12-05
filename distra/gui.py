@@ -164,6 +164,7 @@ GUI_HTML = """<!DOCTYPE html>
             <button class="crumb" id="btn-teleport-3d" style="border-color:#a78bfa;color:#a78bfa;">Işınlan (T)</button>
             <button class="crumb" id="btn-decor-3d" style="border-color:#4ade80;color:#4ade80;">Eşya / Tablo (B)</button>
             <button class="crumb" id="btn-companion-3d" style="border-color:#c084fc;color:#c084fc;">Asistan (G)</button>
+            <button class="crumb" id="btn-fish-3d" style="border-color:#38bdf8;color:#38bdf8;">🎣 Olta (H)</button>
             <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
             <button class="crumb" id="btn-fullscreen-3d">Tam Ekran</button>
             <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
@@ -172,7 +173,8 @@ GUI_HTML = """<!DOCTYPE html>
         <div style="position:relative;flex:1;width:100%;height:100%;overflow:hidden;">
           <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
           <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
-          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(255,255,255,0.16);font-size:12px;color:#e6edf7;pointer-events:none;">Mod: TPS</div>
+          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(255,255,255,0.16);font-size:12px;color:#e6edf7;pointer-events:none;">Mod: FPS</div>
+          <div id="twin3d-fish-hud" style="position:absolute;right:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(56,189,248,0.4);font-size:12px;color:#bae6fd;pointer-events:none;">🎣 Tutulan: 0</div>
 
           <div id="twin3d-teleport-modal" style="display:none;position:absolute;top:14px;left:14px;width:320px;max-height:76%;overflow-y:auto;background:rgba(10,14,22,0.92);border:1px solid #a78bfa;border-radius:12px;padding:14px;z-index:10;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -899,6 +901,76 @@ GUI_HTML = """<!DOCTYPE html>
         scene.add(rail);
       });
 
+      // Swimming 3D Fish in the River & Bridge Fishing Mini-Game
+      const fishList = [];
+      const fishColors = [0xf97316, 0x38bdf8, 0xfacc15, 0xfb7185, 0xa3e635];
+      for (let fi = 0; fi < 10; fi++) {
+        const fg = new THREE.Group();
+        const fCol = fishColors[fi % fishColors.length];
+        const fBody = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 0.14), new THREE.MeshStandardMaterial({ color: fCol }));
+        const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), new THREE.MeshStandardMaterial({ color: fCol }));
+        fTail.rotation.z = Math.PI / 2;
+        fTail.position.x = -0.28;
+        fg.add(fBody, fTail);
+        const fx = -14 + fi * 3.1;
+        const fz = -17.0 + (fi % 4) * 1.3;
+        fg.position.set(fx, 0.09, fz);
+        fg.userData = { dir: fi % 2 === 0 ? 1 : -1, speed: 1.1 + (fi % 3) * 0.5, tail: fTail, phase: fi };
+        scene.add(fg);
+        fishList.push(fg);
+      }
+
+      const rodGroup = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      pole.rotation.x = -Math.PI / 3;
+      pole.position.set(0.35, 1.35, -1.1);
+      rodGroup.add(pole);
+      rodGroup.visible = false;
+      playerRig.add(rodGroup);
+
+      const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.4 }));
+      bobber.visible = false;
+      scene.add(bobber);
+
+      let fishState = "idle"; // "idle" | "cast" | "bite"
+      let fishTimer = 0;
+      let fishCount = 0;
+      let lastCatch = "";
+      const fishHud = document.getElementById("twin3d-fish-hud");
+      const FISH_SPECIES = [
+        ["Alabalık", 1.2], ["Dere Sazanı", 2.4], ["Gümüş Levrek", 1.8], ["Yayın Balığı", 3.6], ["Altın Balık (Nadir!)", 0.9]
+      ];
+      function toggleFishing() {
+        const nearRiver = Math.abs(playerRig.position.z + 15) < 6.5;
+        if (fishState === "idle") {
+          if (!nearRiver) {
+            fishHud.textContent = "🎣 Dereye / Köprüye yaklaşın (Z ≈ -15)!";
+            return;
+          }
+          fishState = "cast";
+          fishTimer = 1.8 + Math.random() * 2.2;
+          rodGroup.visible = true;
+          bobber.visible = true;
+          bobber.position.set(playerRig.position.x + (playerRig.position.x >= 0 ? 3.8 : -3.8), 0.08, -15 + (Math.random() - 0.5) * 2.2);
+          fishHud.textContent = "🎣 Olta atıldı... Balık bekleniyor!";
+        } else if (fishState === "cast") {
+          fishState = "idle";
+          rodGroup.visible = false;
+          bobber.visible = false;
+          fishHud.textContent = `🎣 Tutulan: ${fishCount}${lastCatch ? " | Son: " + lastCatch : ""}`;
+        } else if (fishState === "bite") {
+          const sp = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+          const kg = (sp[1] + Math.random() * 1.1).toFixed(1);
+          fishCount += 1;
+          lastCatch = `${sp[0]} (${kg} kg)`;
+          fishState = "idle";
+          rodGroup.visible = false;
+          bobber.visible = false;
+          fishHud.textContent = `🎉 Yakaladın: ${lastCatch}! (Toplam: ${fishCount})`;
+        }
+      }
+      document.getElementById("btn-fish-3d").onclick = toggleFishing;
+
       const plaza = new THREE.Mesh(
         new THREE.BoxGeometry(Math.max(26, map.length * 14), 0.06, 20),
         new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 })
@@ -1598,6 +1670,7 @@ GUI_HTML = """<!DOCTYPE html>
         if (k === "t") document.getElementById("btn-teleport-3d").click();
         if (k === "b") document.getElementById("btn-decor-3d").click();
         if (k === "g") document.getElementById("btn-companion-3d").click();
+        if (k === "h") toggleFishing();
         if (k === "e" && hoveredTarget) openTarget(hoveredTarget);
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       };
@@ -1824,15 +1897,42 @@ GUI_HTML = """<!DOCTYPE html>
           }
         }
 
+        // Swimming river fish & fishing bobber state
+        fishList.forEach(fg => {
+          fg.position.x += fg.userData.dir * fg.userData.speed * dt;
+          if (fg.position.x > 22) { fg.userData.dir = -1; fg.rotation.y = Math.PI; }
+          if (fg.position.x < -22) { fg.userData.dir = 1; fg.rotation.y = 0; }
+          fg.userData.tail.rotation.y = Math.sin(now * 0.015 + fg.userData.phase) * 0.4;
+        });
+        if (fishState === "cast") {
+          fishTimer -= dt;
+          bobber.position.y = 0.08 + Math.sin(now * 0.004) * 0.03;
+          if (fishTimer <= 0) {
+            fishState = "bite";
+            fishTimer = 3.0;
+            fishHud.textContent = "🔥 BALIK VURDU! [H] ile Çek!";
+          }
+        } else if (fishState === "bite") {
+          fishTimer -= dt;
+          bobber.position.y = 0.03 + Math.sin(now * 0.035) * 0.12;
+          if (fishTimer <= 0) {
+            fishState = "idle";
+            rodGroup.visible = false;
+            bobber.visible = false;
+            fishHud.textContent = `Balık kaçtı! Tutulan: ${fishCount}`;
+          }
+        }
+
         // Center raycast for interactive room prompt
         rayHUD.setFromCamera(new THREE.Vector2(0, 0), camera);
         const hits = rayHUD.intersectObjects(clickTargets);
         hoveredTarget = hits.length && hits[0].distance < 12 ? hits[0].object : null;
         const posStr = `X:${playerRig.position.x.toFixed(1)} Y:${playerRig.position.y.toFixed(1)} Z:${playerRig.position.z.toFixed(1)}`;
         const modeLabel = renderer.xr.isPresenting ? "VR" : camMode.toUpperCase();
+        const onBridge = Math.abs(playerRig.position.x) < 3.5 && Math.abs(playerRig.position.z + 15) < 4.5;
         hudEl.textContent = hoveredTarget
           ? `Mod: ${modeLabel} | ${posStr} | Hedef: ${hoveredTarget.userData.label} [Tıkla / E]`
-          : `Mod: ${modeLabel} | ${posStr}`;
+          : (onBridge ? `Mod: ${modeLabel} | 🌉 Köprüdesin! Balık tutmak için [H]` : `Mod: ${modeLabel} | ${posStr}`);
 
         renderer.render(scene, camera);
       }
