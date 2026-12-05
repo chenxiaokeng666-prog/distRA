@@ -91,7 +91,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="gmp-parti-onay.txt",
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
-            "Yalnızca kendi alanın (Kalite Güvence) için şu 4 başlıkla kısa ve somut rapor yaz:\n"
+            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut teknik cümle olsun:\n"
             "1. Temiz Oda & Basınç Farkı (Pa)\n"
             "2. Hammadde Lot İzlenebilirliği\n"
             "3. ISO 9001 / ISO 22000 Çapraz Bulaşma Kontrolü\n"
@@ -105,9 +105,8 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kkl-masasi",
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
-            "Bağlam: {prev_brief}\n"
-            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca KKL Laboratuvarı adına şu 4 başlıkla "
-            "gerçekçi laboratuvar ölçüm değerleri içeren rapor yaz:\n"
+            "Parti: MV-2026-041 ({prev_brief}).\n"
+            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut ölçüm cümlesi olsun:\n"
             "1. HPLC Etken Madde Saflık Oranı (%)\n"
             "2. Çözelti pH ve Berraklık Testi\n"
             "3. Mikrobiyolojik Sterilite & Endotoksin Sonucu\n"
@@ -121,9 +120,8 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="uretim-masasi",
         evrak_name="uretim-recete-notu.txt",
         task_template=(
-            "Bağlam: {prev_brief}\n"
-            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca Üretim Ar-Ge adına şu 4 başlıkla "
-            "seri üretim proses parametrelerini yaz:\n"
+            "Parti: MV-2026-041 ({prev_brief}).\n"
+            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut proses cümlesi olsun:\n"
             "1. 0.22 Mikron Steril Filtrasyon Basınç/Akış Parametresi\n"
             "2. Dolum Sıcaklığı ve Azot Başlık Gazı Kontrolü\n"
             "3. Reaktör Karıştırma Devri (RPM) ve Süresi\n"
@@ -137,9 +135,8 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="ihracat-masasi",
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
-            "Bağlam: {prev_brief}\n"
-            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca Dış Ticaret adına şu 4 başlıkla "
-            "somut ihracat-ithalat planı yaz:\n"
+            "Parti: MV-2026-041 ({prev_brief}).\n"
+            "Doğrudan '1.' maddeden başla, her madde en fazla 2 somut dış ticaret cümlesi olsun:\n"
             "1. Hedef Bölgeler ve Öncelikli Ülkeler (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika)\n"
             "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD) Durumu\n"
             "3. Soğuk Zincir (2-8°C / 15-25°C) Lojistik ve Gümrük Planı\n"

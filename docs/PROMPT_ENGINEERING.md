@@ -43,3 +43,4 @@ Continuous local AI workflows must protect laptop/desktop GPUs from sustained he
 ## 4. Optimization Log (2-Hour Autonomous Tuning)
 
 - **Cycle 1 (T=0):** Switched from full-report `prev_content` to 1-line `prev_brief`, added `repeat_penalty=1.18`, `num_predict=420`, and distinct 4-heading templates per Medicavet specialist (`KG`, `KKL Ar-Ge`, `Üretim Ar-Ge`, `İhracat-İthalat`).
+- **Cycle 2 (T+10m):** Removed negative phrasing (`"KOPYALAMA"`) which triggered 3B meta-commentary; replaced with positive direct-start (`"Doğrudan '1.' maddeden başla"`), capped each item to 2 crisp sentences, and raised `num_predict` to `520` to avoid mid-word truncation.
