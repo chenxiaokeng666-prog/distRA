@@ -11,8 +11,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .gui import DistraGUIServer
 from .kernel import DistraKernel, KernelError, Node
 from .mcp_server import DistraMCPServer
+from .network import DistraNetClient, DistraNetServer, NetworkError
 from .ontology import NodeType, OntologyError, Role
 
 
@@ -540,6 +542,27 @@ def build_parser() -> argparse.ArgumentParser:
     # mcp
     sub.add_parser("mcp", help="AI ajanlar için stdio MCP sunucusunu başlat")
 
+    # gui
+    gui_p = sub.add_parser("gui", help="Sağ-tık kontratlı web masaüstü arayüzünü başlat")
+    gui_p.add_argument("--host", default="127.0.0.1")
+    gui_p.add_argument("--port", type=int, default=8484)
+
+    # serve (inter-land federation)
+    srv_p = sub.add_parser("serve", help="Ülke/Arazi ağ federasyon sunucusunu başlat")
+    srv_p.add_argument("--host", default="127.0.0.1")
+    srv_p.add_argument("--port", type=int, default=7474)
+
+    # peer-ls
+    pls_p = sub.add_parser("peer-ls", help="Uzak bir distRA arazisinin içeriğini listele")
+    pls_p.add_argument("remote_url")
+    pls_p.add_argument("path", nargs="?", default="/")
+
+    # send
+    snd_p = sub.add_parser("send", help="Yerel bir evrakı uzak bir araziye gönder")
+    snd_p.add_argument("evrak_path")
+    snd_p.add_argument("remote_url")
+    snd_p.add_argument("remote_parent_path")
+
     parser.add_argument("--strict", action="store_true", help="Zorunlu yetki kontrolünü (ACL) etkinleştir")
 
     return parser
@@ -732,7 +755,46 @@ def main(argv: list[str] | None = None) -> int:
             DistraMCPServer(kernel).serve_stdio()
             return 0
 
-    except (KernelError, OntologyError) as exc:
+        if args.command == "gui":
+            gui_srv = DistraGUIServer(kernel, host=args.host, port=args.port)
+            print(f"distRA Spatial Desktop: http://{gui_srv.host}:{gui_srv.port}")
+            try:
+                gui_srv.serve_forever()
+            except KeyboardInterrupt:
+                gui_srv.stop()
+            return 0
+
+        if args.command == "serve":
+            net_srv = DistraNetServer(kernel, host=args.host, port=args.port)
+            print(f"distRA Arazi Ağ Sunucusu: http://{net_srv.host}:{net_srv.port}")
+            try:
+                net_srv.serve_forever()
+            except KeyboardInterrupt:
+                net_srv.stop()
+            return 0
+
+        if args.command == "peer-ls":
+            client = DistraNetClient(args.remote_url)
+            items = client.ls(args.path)
+            if args.json:
+                _print_json(items)
+            else:
+                for it in items:
+                    print(f"  [{it['node_type']:<6}] {it['name']} (sahip: {it['owner']})")
+            return 0
+
+        if args.command == "send":
+            client = DistraNetClient(args.remote_url)
+            res = client.send_evrak(
+                kernel, args.evrak_path, args.remote_parent_path, actor=args.actor
+            )
+            if args.json:
+                _print_json(res)
+            else:
+                print(f"Uzak araziye gönderildi: {res['received']['name']}")
+            return 0
+
+    except (KernelError, OntologyError, NetworkError) as exc:
         if args.json:
             _print_json({"error": str(exc)})
         else:

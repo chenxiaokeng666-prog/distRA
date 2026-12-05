@@ -136,6 +136,22 @@ Build a minimal Debian Bookworm kernel + `initramfs` image that boots straight i
 
 ---
 
+## Spatial Desktop GUI & Inter-Land Networking
+
+```bash
+# Launch the spatial desktop GUI (right-click -> New driven by allowed_children_for)
+./bin/distra --root ./distra_world gui --port 8484
+
+# Start inter-land federation server on a land
+./bin/distra --root ./distra_world serve --port 7474
+
+# Send a local Evrak document to a remote land's desk
+./bin/distra --root ./distra_world send /turkiye/disk0/ana-beylik/saray/kat-1/ana-oda/main/plan.txt \
+  http://127.0.0.1:7474 /amerika/disk-us/newyork/saray/kat-1/ana-oda/main
+```
+
+---
+
 ## Roadmap
 
 - [x] Spatial ontology & strict non-nesting invariants across all 12 types
@@ -144,8 +160,8 @@ Build a minimal Debian Bookworm kernel + `initramfs` image that boots straight i
 - [x] Role grants (`egemen`, `sahip`, `esya_sahibi`, `ziyaretci`), crown transfer, room board & audit log
 - [x] Standard `stdio` MCP server for AI agents
 - [x] Bootable minimal Debian/QEMU image (`distro/build_image.sh`, `distro/run_qemu.sh`)
-- [ ] Inter-land network protocol (`ulke` / `arazi` federation)
-- [ ] Desktop compositor / GUI driven by `allowed_children_for`
+- [x] Inter-land network protocol (`distra/network.py` — `serve`, `peer-ls`, `send`)
+- [x] Spatial desktop GUI driven by `allowed_children_for` (`distra/gui.py` — `gui`)
 
 ---
 

@@ -1,0 +1,123 @@
+"""Tests for distRA inter-land network federation and spatial GUI server."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from distra.gui import DistraGUIServer
+from distra.kernel import DistraKernel
+from distra.network import DistraNetClient, DistraNetServer
+
+
+class TestDistraNetworkAndGUI(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+
+        self.tr_kernel = DistraKernel(root / "tr")
+        self.tr_world = self.tr_kernel.bootstrap_world(
+            ulke="turkiye", arazi="disk-tr", beylik="anadolu", egemen="hakan"
+        )
+
+        self.us_kernel = DistraKernel(root / "us")
+        self.us_world = self.us_kernel.bootstrap_world(
+            ulke="amerika", arazi="disk-us", beylik="newyork", egemen="alex"
+        )
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_inter_land_network_identity_ls_and_send_evrak(self) -> None:
+        srv = DistraNetServer(self.us_kernel, host="127.0.0.1", port=0)
+        srv.start_background()
+        try:
+            client = DistraNetClient(f"http://127.0.0.1:{srv.port}")
+            ident = client.identity()
+            self.assertEqual(ident["countries"][0]["name"], "amerika")
+            self.assertEqual(ident["lands"][0]["name"], "disk-us")
+
+            # Write an Evrak in Turkey and send it to America's main desk
+            tr_masa = self.tr_world["masa"]
+            self.tr_kernel.write_evrak(
+                tr_masa.id, "anlasma.txt", "Türkiye'den Amerika'ya selam.", owner="hakan"
+            )
+            res = client.send_evrak(
+                self.tr_kernel,
+                "/turkiye/disk-tr/anadolu/saray/kat-1/ana-oda/main/anlasma.txt",
+                "/amerika/disk-us/newyork/saray/kat-1/ana-oda/main",
+                actor="hakan",
+            )
+            self.assertEqual(res["received"]["name"], "anlasma.txt")
+
+            # Verify it landed on America's main desk
+            us_evrak = self.us_kernel.resolve_path(
+                "/amerika/disk-us/newyork/saray/kat-1/ana-oda/main/anlasma.txt"
+            )
+            self.assertEqual(
+                self.us_kernel.read_evrak(us_evrak.id), "Türkiye'den Amerika'ya selam."
+            )
+        finally:
+            srv.stop()
+
+    def test_gui_state_right_click_contract_and_create(self) -> None:
+        gui = DistraGUIServer(self.tr_kernel, host="127.0.0.1", port=0)
+        gui.start_background()
+        try:
+            base = f"http://127.0.0.1:{gui.port}"
+            with urllib.request.urlopen(f"{base}/") as resp:
+                html = resp.read().decode("utf-8")
+                self.assertIn("distRA Spatial Desktop", html)
+
+            # Query saray state -> allowed must be ["kat"]
+            saray_id = self.tr_world["saray"].id
+            with urllib.request.urlopen(f"{base}/api/gui/state?node_id={saray_id}") as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(data["allowed"], ["kat"])
+
+            # Create a dosya on main desk via GUI API
+            masa_id = self.tr_world["masa"].id
+            req = urllib.request.Request(
+                f"{base}/api/gui/create",
+                data=json.dumps(
+                    {
+                        "parent_id": masa_id,
+                        "node_type": "dosya",
+                        "name": "gui-dosyasi",
+                        "actor": "hakan",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req) as resp:
+                created = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(created["node_type"], "dosya")
+
+            # Attempt to nest dosya inside dosya -> must fail with HTTP 400
+            bad_req = urllib.request.Request(
+                f"{base}/api/gui/create",
+                data=json.dumps(
+                    {
+                        "parent_id": created["id"],
+                        "node_type": "dosya",
+                        "name": "yasak-ic-dosya",
+                        "actor": "hakan",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(bad_req)
+            self.assertEqual(ctx.exception.code, 400)
+        finally:
+            gui.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()
