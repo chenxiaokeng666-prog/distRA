@@ -289,7 +289,12 @@ def generate_specialist_report(
         ],
         "stream": False,
         "keep_alive": "2m",
-        "options": {"num_ctx": 2048, "num_predict": 320, "temperature": 0.3},
+        "options": {
+            "num_ctx": 2048,
+            "num_predict": 420,
+            "temperature": 0.35,
+            "repeat_penalty": 1.18,
+        },
     }
     req = urllib.request.Request(
         endpoint,

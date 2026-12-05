@@ -90,9 +90,12 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kg-masasi",
         evrak_name="gmp-parti-onay.txt",
         task_template=(
-            "Medicavet'in yeni üretilen 'MV-2026-041 Enjeksiyonluk Antibiyotik' partisi için "
-            "GMP, ISO 9001 ve ISO 22000 kapsamında 4 maddelik parti kalite onay raporu hazırla "
-            "(temiz oda basınç farkı, hammadde lot izlenebilirliği, çapraz bulaşma kontrolü, KKL'ye devir kararı)."
+            "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
+            "Yalnızca kendi alanın (Kalite Güvence) için şu 4 başlıkla kısa ve somut rapor yaz:\n"
+            "1. Temiz Oda & Basınç Farkı (Pa)\n"
+            "2. Hammadde Lot İzlenebilirliği\n"
+            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma Kontrolü\n"
+            "4. Parti Serbest Bırakma Ön Kararı"
         ),
     ),
     DepartmentRole(
@@ -102,9 +105,13 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kkl-masasi",
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
-            "Önceki KG Raporu:\n{prev_content}\n\n"
-            "Bu parti için KKL Ar-Ge laboratuvarı adına 4 maddelik stabilite ve analiz raporu hazırla "
-            "(HPLC etken madde saflık %, pH değeri, sterilite/mikrobiyoloji sonucu, 40°C hızlandırılmış stabilite)."
+            "Bağlam: {prev_brief}\n"
+            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca KKL Laboratuvarı adına şu 4 başlıkla "
+            "gerçekçi laboratuvar ölçüm değerleri içeren rapor yaz:\n"
+            "1. HPLC Etken Madde Saflık Oranı (%)\n"
+            "2. Çözelti pH ve Berraklık Testi\n"
+            "3. Mikrobiyolojik Sterilite & Endotoksin Sonucu\n"
+            "4. 40°C / %75 RH Hızlandırılmış Stabilite Yorumu"
         ),
     ),
     DepartmentRole(
@@ -114,9 +121,13 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="uretim-masasi",
         evrak_name="uretim-recete-notu.txt",
         task_template=(
-            "Önceki KKL Raporu:\n{prev_content}\n\n"
-            "Bu bulgulara göre Üretim Ar-Ge adına 4 maddelik seri üretim reçete ve proses notu hazırla "
-            "(0.22 mikron steril filtrasyon, dolum sıcaklığı, karıştırma devri, ambalaj/dezenfektan hattı toleransı)."
+            "Bağlam: {prev_brief}\n"
+            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca Üretim Ar-Ge adına şu 4 başlıkla "
+            "seri üretim proses parametrelerini yaz:\n"
+            "1. 0.22 Mikron Steril Filtrasyon Basınç/Akış Parametresi\n"
+            "2. Dolum Sıcaklığı ve Azot Başlık Gazı Kontrolü\n"
+            "3. Reaktör Karıştırma Devri (RPM) ve Süresi\n"
+            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı"
         ),
     ),
     DepartmentRole(
@@ -126,10 +137,13 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="ihracat-masasi",
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
-            "Önceki Üretim Ar-Ge Notu:\n{prev_content}\n\n"
-            "Bu ürün grubu için 4 maddelik İhracat-İthalat Geliştirme Planı hazırla "
-            "(hedef ülkeler: Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika; GMP ruhsat dosyası; "
-            "soğuk zincir lojistik; etken madde API ithalat tedarik takvimi)."
+            "Bağlam: {prev_brief}\n"
+            "Önceki raporun cümlelerini KOPYALAMA. Yalnızca Dış Ticaret adına şu 4 başlıkla "
+            "somut ihracat-ithalat planı yaz:\n"
+            "1. Hedef Bölgeler ve Öncelikli Ülkeler (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika)\n"
+            "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD) Durumu\n"
+            "3. Soğuk Zincir (2-8°C / 15-25°C) Lojistik ve Gümrük Planı\n"
+            "4. Etken Madde (API) İthalat Tedarik ve Stok Takvimi"
         ),
     ),
 )
@@ -167,7 +181,7 @@ def run_medicavet_department(
     """Run all 4 Medicavet specialists sequentially with thermal cooldown."""
     room_paths = ensure_medicavet_building(kernel)
     results: list[dict[str, Any]] = []
-    prev_content = "(yok)"
+    prev_brief = "Parti MV-2026-041 işleme alındı."
 
     for idx, role in enumerate(MEDICAVET_ROLES):
         oda_path = room_paths[role.oda_name]
@@ -183,7 +197,7 @@ def run_medicavet_department(
             oda_path=oda_path,
             masa_name=role.masa_name,
             evrak_name=role.evrak_name,
-            prev_content=prev_content,
+            prev_brief=prev_brief,
         )
         thermals_before = wait_for_thermal_cooldown()
         report_text = generate_specialist_report(
@@ -206,7 +220,8 @@ def run_medicavet_department(
         )
         thermals_after = read_thermals()
         evrak_path = f"{oda_path}/{role.masa_name}/{role.evrak_name}"
-        prev_content = report_text or "(boş)"
+        first_line = next((ln.strip() for ln in report_text.splitlines() if ln.strip()), "")
+        prev_brief = f"{role.title} ({role.evrak_name}) tamamlandı: {first_line[:120]}"
         results.append(
             {
                 "actor": role.actor,

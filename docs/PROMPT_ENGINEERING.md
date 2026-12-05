@@ -1,0 +1,45 @@
+# Prompt Engineering & Local LLM Optimization Guide (`distRA`)
+
+This document records empirical prompt engineering tactics and hardware-tuning patterns discovered while running autonomous AI specialists (`qwen2.5:1.5b`, `qwen2.5:3b`, `qwen2.5:7b`) inside `distRA` on a 4 GB VRAM GPU (`NVIDIA GTX 1650`).
+
+---
+
+## 1. Model Sizing vs. 4 GB VRAM (`GTX 1650`)
+
+| Model | Size | Fit on 4 GB VRAM | Behavior Observed |
+| :--- | :---: | :---: | :--- |
+| `qwen2.5:1.5b` | 986 MB | `100% GPU` | Very fast (~0.08s warm), but frequently echoes prompt text or skips multi-step tool calls. |
+| `qwen2.5:3b` | 1.9 GB | `100% GPU` | Sweet spot for 24/7 low-heat operation: fits completely in VRAM, generates coherent Turkish technical reports. |
+| `qwen2.5:7b` | 4.7 GB | Partial CPU spill | Best reasoning, but spills out of 4 GB VRAM onto CPU (slow & high CPU heat under continuous load). |
+
+---
+
+## 2. Core Prompt Engineering Tactics
+
+### Tactic 1 — Separate Spatial Mechanics from Content Generation
+- **Problem:** Asking a small 1.5B–3B model to *both* compose a 4-bullet technical report *and* wrap it inside complex JSON `tool_calls` causes the model to either echo the prompt instruction into `content` or reply in plain text without calling tools.
+- **Fix:** The `distRA` kernel pre-seats the specialist at their desk (`join_room`) and saves the output (`write_evrak` + `post_room_message`), while `generate_specialist_report()` lets the model focus 100% of its capacity on domain reasoning.
+
+### Tactic 2 — Structured Brief Handoff (Avoid Context-Echo)
+- **Problem:** Passing the full 300-token Markdown report of Agent A directly into Agent B's prompt causes 3B models to copy Agent A's headings verbatim (`Temiz Oda`, `0.22 mikron`, etc.).
+- **Fix:** Pass a **1-line factual handoff** (`prev_brief`) plus explicit negative constraint (`"Önceki raporun cümlelerini KOPYALAMA"`) and give each specialist 4 unique domain-specific numbered headings.
+
+### Tactic 3 — Repetition & Length Control (`repeat_penalty` + `num_predict`)
+- `num_ctx: 2048` keeps KV-cache lean in VRAM.
+- `num_predict: 420` prevents mid-sentence truncation while bounding latency.
+- `repeat_penalty: 1.18` and `temperature: 0.35` eliminate repetitive phrasing loops in Turkish.
+
+---
+
+## 3. 24/7 Thermal Guard Pattern
+
+Continuous local AI workflows must protect laptop/desktop GPUs from sustained heat:
+- Sequential execution (never 4 models concurrently).
+- `keep_alive: "2m"` unloads VRAM when idle.
+- `wait_for_thermal_cooldown(max_gpu_c=72.0, max_cpu_c=78.0, max_wait_s=60.0)` polls `nvidia-smi` and `/sys/class/thermal/thermal_zone*/temp` before every agent run.
+
+---
+
+## 4. Optimization Log (2-Hour Autonomous Tuning)
+
+- **Cycle 1 (T=0):** Switched from full-report `prev_content` to 1-line `prev_brief`, added `repeat_penalty=1.18`, `num_predict=420`, and distinct 4-heading templates per Medicavet specialist (`KG`, `KKL Ar-Ge`, `Üretim Ar-Ge`, `İhracat-İthalat`).
