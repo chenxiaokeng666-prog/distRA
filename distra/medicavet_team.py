@@ -53,9 +53,10 @@ def read_thermals() -> dict[str, float | None]:
 
 def wait_for_thermal_cooldown(
     *,
-    max_gpu_c: float = 75.0,
-    max_cpu_c: float = 82.0,
-    max_wait_s: float = 30.0,
+    max_gpu_c: float = 72.0,
+    max_cpu_c: float = 78.0,
+    max_wait_s: float = 60.0,
+    poll_interval_s: float = 3.0,
 ) -> dict[str, Any]:
     """Pause execution if GPU or CPU exceeds safe thermal thresholds."""
     waited = 0.0
@@ -65,8 +66,8 @@ def wait_for_thermal_cooldown(
         c = thermals["cpu_temp_c"]
         if (g is None or g < max_gpu_c) and (c is None or c < max_cpu_c):
             break
-        time.sleep(3.0)
-        waited += 3.0
+        time.sleep(poll_interval_s)
+        waited += poll_interval_s
         thermals = read_thermals()
     return {**thermals, "waited_s": waited}
 
