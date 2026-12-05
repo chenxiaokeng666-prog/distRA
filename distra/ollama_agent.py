@@ -262,3 +262,44 @@ def run_ollama_agent(
         "trace": trace,
         "final": "Maksimum adım sayısına ulaşıldı.",
     }
+
+
+def generate_specialist_report(
+    *,
+    role_title: str,
+    prompt: str,
+    model: str = "qwen2.5:3b",
+    ollama_url: str = "http://127.0.0.1:11434",
+) -> str:
+    """Generate a focused technical report from a local Ollama model (no tool-schema overhead)."""
+    endpoint = f"{ollama_url.rstrip('/')}/api/chat"
+    payload = {
+        "model": model,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    f"Sen Medicavet (İTOSB Tuzla, İstanbul merkezli GMP belgeli veteriner ilaç üreticisi) "
+                    f"bünyesinde çalışan bir '{role_title}' uzmanısın. "
+                    "Yalnızca Türkçe, somut teknik veriler ve maddeler içeren gerçek bir iş raporu yaz. "
+                    "Asla talimatı tekrarlama."
+                ),
+            },
+            {"role": "user", "content": prompt},
+        ],
+        "stream": False,
+        "keep_alive": "2m",
+        "options": {"num_ctx": 2048, "num_predict": 320, "temperature": 0.3},
+    }
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=180.0) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise OllamaError(f"Ollama sunucusuna ulaşılamadı ({ollama_url}): {exc}") from exc
+    return (data.get("message") or {}).get("content", "").strip()

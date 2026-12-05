@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .kernel import DistraKernel
-from .ollama_agent import run_ollama_agent
+from .ollama_agent import generate_specialist_report
 from .ontology import NodeType
 
 
@@ -89,10 +89,9 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kg-masasi",
         evrak_name="gmp-parti-onay.txt",
         task_template=(
-            "Zaten '{oda_path}/{masa_name}' masasındasın. "
-            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
-            "evrak_name='{evrak_name}' adlı evrakta Medicavet (İTOSB Tuzla veteriner ilaç üreticisi) için "
-            "GMP, ISO 9001 ve ISO 22000 kapsamında 4 maddelik parti kalite onay raporu yaz."
+            "Medicavet'in yeni üretilen 'MV-2026-041 Enjeksiyonluk Antibiyotik' partisi için "
+            "GMP, ISO 9001 ve ISO 22000 kapsamında 4 maddelik parti kalite onay raporu hazırla "
+            "(temiz oda basınç farkı, hammadde lot izlenebilirliği, çapraz bulaşma kontrolü, KKL'ye devir kararı)."
         ),
     ),
     DepartmentRole(
@@ -103,10 +102,8 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Önceki KG Raporu:\n{prev_content}\n\n"
-            "Zaten '{oda_path}/{masa_name}' masasındasın. "
-            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
-            "evrak_name='{evrak_name}' adlı evrakta kanatlı ve büyükbaş enjeksiyonluk çözelti için "
-            "HPLC, pH ve mikrobiyolojik stabilite test sonuçlarını içeren 4 maddelik KKL Ar-Ge raporu yaz."
+            "Bu parti için KKL Ar-Ge laboratuvarı adına 4 maddelik stabilite ve analiz raporu hazırla "
+            "(HPLC etken madde saflık %, pH değeri, sterilite/mikrobiyoloji sonucu, 40°C hızlandırılmış stabilite)."
         ),
     ),
     DepartmentRole(
@@ -117,10 +114,8 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Önceki KKL Raporu:\n{prev_content}\n\n"
-            "Zaten '{oda_path}/{masa_name}' masasındasın. "
-            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
-            "evrak_name='{evrak_name}' adlı evrakta steril dolum, dezenfektan ve yem katkı formülasyon "
-            "parametrelerini içeren 4 maddelik Üretim Ar-Ge notu yaz."
+            "Bu bulgulara göre Üretim Ar-Ge adına 4 maddelik seri üretim reçete ve proses notu hazırla "
+            "(0.22 mikron steril filtrasyon, dolum sıcaklığı, karıştırma devri, ambalaj/dezenfektan hattı toleransı)."
         ),
     ),
     DepartmentRole(
@@ -131,10 +126,9 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Önceki Üretim Ar-Ge Notu:\n{prev_content}\n\n"
-            "Zaten '{oda_path}/{masa_name}' masasındasın. "
-            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
-            "evrak_name='{evrak_name}' adlı evrakta 40+ ülkeye (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika) "
-            "ihracat ruhsatı ve etken madde ithalat planını içeren 4 maddelik İhracat-İthalat planı yaz."
+            "Bu ürün grubu için 4 maddelik İhracat-İthalat Geliştirme Planı hazırla "
+            "(hedef ülkeler: Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika; GMP ruhsat dosyası; "
+            "soğuk zincir lojistik; etken madde API ithalat tedarik takvimi)."
         ),
     ),
 )
@@ -191,24 +185,27 @@ def run_medicavet_department(
             prev_content=prev_content,
         )
         thermals_before = wait_for_thermal_cooldown()
-        res = run_ollama_agent(
-            kernel,
-            task=task,
+        report_text = generate_specialist_report(
+            role_title=role.title,
+            prompt=task,
             model=model,
-            actor=role.actor,
-            current_path=oda_path,
             ollama_url=ollama_url,
-            max_steps=8,
+        )
+        masa_node = kernel.get_child_by_name(oda_node.id, role.masa_name, NodeType.MASA)
+        assert masa_node is not None
+        evrak_node = kernel.write_evrak(
+            masa_node.id, role.evrak_name, report_text, owner=role.actor
+        )
+        kernel.post_room_message(
+            oda_node.id,
+            actor=role.actor,
+            actor_kind="agent",
+            kind="done",
+            content=f"{role.evrak_name} masaya bırakıldı ({len(report_text)} karakter).",
         )
         thermals_after = read_thermals()
         evrak_path = f"{oda_path}/{role.masa_name}/{role.evrak_name}"
-        content = ""
-        try:
-            evrak_node = kernel.resolve_path(evrak_path)
-            content = kernel.read_evrak(evrak_node.id)
-        except Exception:
-            pass
-        prev_content = content or "(boş)"
+        prev_content = report_text or "(boş)"
         results.append(
             {
                 "actor": role.actor,
@@ -216,8 +213,8 @@ def run_medicavet_department(
                 "oda_path": oda_path,
                 "masa": role.masa_name,
                 "evrak_path": evrak_path,
-                "content": content,
-                "trace": res["trace"],
+                "content": report_text,
+                "trace": [{"step": 1, "type": "report", "evrak_id": evrak_node.id}],
                 "thermals_before": thermals_before,
                 "thermals_after": thermals_after,
             }
