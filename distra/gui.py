@@ -1,8 +1,9 @@
 """Spatial Desktop GUI for distRA driven by `allowed_children_for`.
 
 Zero-dependency pure-stdlib HTTP server rendering an interactive spatial
-desktop shell where right-clicking anywhere only offers valid node types for
-that exact space.
+desktop shell with realistic SVG icons per node type, object-level right-click
+editing (rename/delete), and a live AI agent runner showing how agents navigate
+floors, drop desks, organize binders, and write documents.
 """
 
 from __future__ import annotations
@@ -32,39 +33,48 @@ GUI_HTML = """<!DOCTYPE html>
       --muted: #8ea1bd;
       --accent: #5eead4;
       --blue: #60a5fa;
+      --gold: #fbbf24;
+      --danger: #f87171;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 12px; }
-    .brand { font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
-    .breadcrumbs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+    .brand { font-weight: 700; color: var(--accent); letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+    .breadcrumbs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; flex: 1; }
     .crumb { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
     .crumb:hover { border-color: var(--accent); }
-    main { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+    .agent-btn { background: linear-gradient(135deg, #2563eb, #0d9488); color: #fff; border: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .agent-btn:hover { opacity: 0.92; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 330px; min-height: 0; }
     .canvas { padding: 20px; overflow-y: auto; position: relative; }
     .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
     .new-btn { background: rgba(94,234,212,0.12); color: var(--accent); border: 1px solid rgba(94,234,212,0.4); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-    .node-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; transition: border-color .15s; }
-    .node-card:hover { border-color: var(--blue); }
-    .node-type { font-size: 11px; text-transform: uppercase; color: var(--accent); font-family: monospace; margin-bottom: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
+    .node-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: transform .12s, border-color .15s; display: flex; flex-direction: column; gap: 8px; }
+    .node-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .icon-box { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); }
+    .node-type { font-size: 11px; text-transform: uppercase; color: var(--accent); font-family: monospace; }
     .node-name { font-weight: 600; font-size: 14px; word-break: break-word; }
-    .node-owner { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .node-owner { font-size: 11px; color: var(--muted); }
     aside { background: var(--panel); border-left: 1px solid var(--border); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
-    h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
-    .list-item { font-size: 13px; padding: 6px 8px; background: var(--card); border-radius: 6px; margin-bottom: 6px; border: 1px solid var(--border); }
-    textarea { width: 100%; min-height: 220px; background: #090d14; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 13px; }
-    #ctx-menu { position: fixed; display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px; min-width: 190px; z-index: 999; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-    .ctx-title { font-size: 11px; color: var(--muted); padding: 4px 10px; }
+    h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+    .list-item { font-size: 12px; padding: 7px 9px; background: var(--card); border-radius: 6px; margin-bottom: 6px; border: 1px solid var(--border); }
+    textarea { width: 100%; min-height: 240px; background: #090d14; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 13px; }
+    #ctx-menu { position: fixed; display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px; min-width: 205px; z-index: 999; box-shadow: 0 12px 32px rgba(0,0,0,0.55); }
+    .ctx-title { font-size: 11px; color: var(--muted); padding: 4px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
     .ctx-item { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
     .ctx-item:hover { background: var(--card); color: var(--accent); }
+    .ctx-item.danger:hover { color: var(--danger); }
     .hint { font-size: 12px; color: var(--muted); }
+    .trace-step { font-family: monospace; font-size: 11px; color: #b6d4fe; padding: 4px 6px; border-left: 2px solid var(--accent); margin-bottom: 4px; background: rgba(96,165,250,0.06); }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">distRA Spatial Desktop</div>
     <div class="breadcrumbs" id="breadcrumbs"></div>
+    <button class="agent-btn" id="run-agent-btn">AI Ajanı Çalıştır</button>
     <div class="hint">Aktör: <strong id="actor-label"></strong></div>
   </header>
   <main>
@@ -85,14 +95,33 @@ GUI_HTML = """<!DOCTYPE html>
         <h3>Oda Panosu (Board)</h3>
         <div id="board-box" class="hint">Bir odaya girin.</div>
       </div>
+      <div>
+        <h3>AI Ajan &amp; Denetim İzi</h3>
+        <div id="audit-box" class="hint">Henüz işlem yok.</div>
+      </div>
     </aside>
   </main>
   <div id="ctx-menu"></div>
 
   <script>
-    let state = { current_id: null, actor: "egemen" };
+    let state = { current_id: null, actor: "egemen", allowed: [] };
     const ctxMenu = document.getElementById("ctx-menu");
     document.getElementById("actor-label").textContent = state.actor;
+
+    const ICONS = {
+      ulke: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`,
+      arazi: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="1.8"><path d="M3 17l5-6 4 4 4-6 5 8H3z"/><path d="M3 20h18"/></svg>`,
+      beylik: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.8"><path d="M4 17l2-9 6 4 6-4 2 9H4z"/><path d="M4 20h16"/></svg>`,
+      saray: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.8"><path d="M12 3c-3 0-5 2.5-5 5h10c0-2.5-2-5-5-5z"/><path d="M4 8h16v12H4z"/><path d="M8 12v8M12 12v8M16 12v8"/></svg>`,
+      bina: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/></svg>`,
+      kat: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.8"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>`,
+      oda: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="15.5" cy="12" r="1" fill="#5eead4"/><path d="M3 21h18"/></svg>`,
+      masa: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.8"><rect x="3" y="7" width="18" height="3" rx="1"/><path d="M6 10v9M18 10v9M9 14h6"/></svg>`,
+      dolap: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 9h14M5 15h14M10 6h4M10 12h4M10 18h4"/></svg>`,
+      klasor: `<svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(59,130,246,0.22)" stroke="#3b82f6" stroke-width="1.8"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>`,
+      dosya: `<svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(251,191,36,0.14)" stroke="#eab308" stroke-width="1.8"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>`,
+      evrak: `<svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(226,232,240,0.08)" stroke="#e2e8f0" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>`
+    };
 
     async function api(url, opts) {
       const res = await fetch(url, opts);
@@ -109,7 +138,6 @@ GUI_HTML = """<!DOCTYPE html>
     }
 
     function render(data) {
-      // Breadcrumbs
       const bc = document.getElementById("breadcrumbs");
       bc.innerHTML = "";
       const rootBtn = document.createElement("button");
@@ -125,7 +153,6 @@ GUI_HTML = """<!DOCTYPE html>
         bc.appendChild(b);
       });
 
-      // Toolbar (+ New)
       const tb = document.getElementById("toolbar");
       tb.innerHTML = "";
       data.allowed.forEach(t => {
@@ -139,7 +166,6 @@ GUI_HTML = """<!DOCTYPE html>
       document.getElementById("allowed-box").textContent =
         data.allowed.length ? data.allowed.join(", ") : "(Burada yeni öğe açılamaz)";
 
-      // Content area
       const contentEl = document.getElementById("content");
       contentEl.innerHTML = "";
       if (data.current && data.current.node_type === "evrak") {
@@ -170,14 +196,24 @@ GUI_HTML = """<!DOCTYPE html>
         data.children.forEach(c => {
           const card = document.createElement("div");
           card.className = "node-card";
-          card.innerHTML = `<div class="node-type">${c.node_type}</div><div class="node-name">${c.name}</div><div class="node-owner">sahip: ${c.owner}</div>`;
+          card.innerHTML = `
+            <div class="card-top">
+              <div class="icon-box">${ICONS[c.node_type] || ""}</div>
+              <div class="node-type">${c.node_type}</div>
+            </div>
+            <div class="node-name">${c.name}</div>
+            <div class="node-owner">sahip: ${c.owner}</div>`;
           card.onclick = () => load(c.id);
+          card.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            showObjectMenu(e.clientX, e.clientY, c);
+          });
           grid.appendChild(card);
         });
         contentEl.appendChild(grid);
       }
 
-      // Sessions & Board
       const sb = document.getElementById("sessions-box");
       const bb = document.getElementById("board-box");
       if (data.sessions) {
@@ -192,29 +228,85 @@ GUI_HTML = """<!DOCTYPE html>
           : "Pano boş.";
       } else { bb.textContent = "Bir odaya girin."; }
 
+      const ab = document.getElementById("audit-box");
+      if (data.audit && data.audit.length) {
+        ab.innerHTML = data.audit.slice(0, 8).map(a =>
+          `<div class="trace-step"><strong>${a.actor}</strong> &bull; ${a.action} (${a.details})</div>`
+        ).join("");
+      }
+
       state.allowed = data.allowed;
+    }
+
+    function showObjectMenu(x, y, node) {
+      ctxMenu.innerHTML = `<div class="ctx-title">${node.node_type}: ${node.name}</div>`;
+      const openBtn = document.createElement("button");
+      openBtn.className = "ctx-item";
+      openBtn.textContent = "İçine Gir / Aç";
+      openBtn.onclick = () => { ctxMenu.style.display = "none"; load(node.id); };
+      ctxMenu.appendChild(openBtn);
+
+      const renBtn = document.createElement("button");
+      renBtn.className = "ctx-item";
+      renBtn.textContent = "Yeniden Adlandır";
+      renBtn.onclick = async () => {
+        ctxMenu.style.display = "none";
+        const newName = prompt(`'${node.name}' için yeni ad:`, node.name);
+        if (!newName || newName === node.name) return;
+        try {
+          await api("/api/gui/rename", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ node_id: node.id, new_name: newName, actor: state.actor })
+          });
+          load(state.current_id);
+        } catch (err) { alert(err.message); }
+      };
+      ctxMenu.appendChild(renBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "ctx-item danger";
+      delBtn.textContent = "Sil";
+      delBtn.onclick = async () => {
+        ctxMenu.style.display = "none";
+        if (!confirm(`'${node.name}' (${node.node_type}) silinsin mi?`)) return;
+        try {
+          await api("/api/gui/delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ node_id: node.id, actor: state.actor })
+          });
+          load(state.current_id);
+        } catch (err) { alert(err.message); }
+      };
+      ctxMenu.appendChild(delBtn);
+
+      ctxMenu.style.left = `${x}px`;
+      ctxMenu.style.top = `${y}px`;
+      ctxMenu.style.display = "block";
     }
 
     async function createItem(nodeType) {
       const name = prompt(`Yeni ${nodeType} adı:`);
       if (!name) return;
-      if (nodeType === "evrak") {
-        await api("/api/gui/evrak", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ parent_id: state.current_id, name, content: "", actor: state.actor })
-        });
-      } else {
-        await api("/api/gui/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ parent_id: state.current_id, node_type: nodeType, name, actor: state.actor })
-        });
-      }
-      load(state.current_id);
+      try {
+        if (nodeType === "evrak") {
+          await api("/api/gui/evrak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ parent_id: state.current_id, name, content: "", actor: state.actor })
+          });
+        } else {
+          await api("/api/gui/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ parent_id: state.current_id, node_type: nodeType, name, actor: state.actor })
+          });
+        }
+        load(state.current_id);
+      } catch (err) { alert(err.message); }
     }
 
-    // Native Right-Click Context Menu driven strictly by allowed_children_for
     document.getElementById("canvas").addEventListener("contextmenu", (e) => {
       e.preventDefault();
       ctxMenu.innerHTML = `<div class="ctx-title">Sağ Tık → Yeni</div>`;
@@ -235,11 +327,73 @@ GUI_HTML = """<!DOCTYPE html>
     });
     window.addEventListener("click", () => { ctxMenu.style.display = "none"; });
 
+    document.getElementById("run-agent-btn").onclick = async () => {
+      try {
+        const res = await api("/api/gui/run-agent", { method: "POST", body: "{}" });
+        load(res.oda_id);
+      } catch (err) { alert(err.message); }
+    };
+
     load(null);
   </script>
 </body>
 </html>
 """
+
+
+def run_demo_agent(kernel: DistraKernel, *, agent_name: str = "ajan-mimar") -> dict[str, Any]:
+    """Execute a live autonomous agent workflow across floors, rooms, desks, and binders."""
+    countries = kernel.list_children(None, NodeType.ULKE)
+    if not countries:
+        world = kernel.bootstrap_world()
+        beylik = world["beylik"]
+        oda = world["oda"]
+    else:
+        ulke = countries[0]
+        arazi = kernel.list_children(ulke.id, NodeType.ARAZI)[0]
+        beylik = kernel.list_children(arazi.id, NodeType.BEYLIK)[0]
+        saray = kernel.list_children(beylik.id, NodeType.SARAY)[0]
+        kat0 = kernel.list_children(saray.id, NodeType.KAT)[0]
+        oda = kernel.list_children(kat0.id, NodeType.ODA)[0]
+
+    # 1. Agent enters main room & drops its own desk
+    kernel.join_room(
+        oda.id, actor=agent_name, actor_kind="agent", masa_name=f"{agent_name}-masasi", create_masa=True
+    )
+    masa = kernel.get_child_by_name(oda.id, f"{agent_name}-masasi", NodeType.MASA)
+    assert masa is not None
+
+    # 2. Agent creates its own building & floor to organize project archives
+    bina = kernel.ensure_node(NodeType.BINA, "ajan-ofisi", owner=agent_name, parent_id=beylik.id)
+    kat = kernel.ensure_node(NodeType.KAT, "kat-1", owner=agent_name, parent_id=bina.id)
+    arsiv_oda = kernel.ensure_node(NodeType.ODA, "arsiv-odasi", owner=agent_name, parent_id=kat.id)
+    dolap = kernel.ensure_node(NodeType.DOLAP, "mavi-dolap", owner=agent_name, parent_id=arsiv_oda.id)
+    klasor = kernel.ensure_node(NodeType.KLASOR, "proje-klasoru", owner=agent_name, parent_id=dolap.id)
+    dosya = kernel.ensure_node(NodeType.DOSYA, "mimari-rapor", owner=agent_name, parent_id=klasor.id)
+
+    # 3. Agent writes documents both in the archive binder and on its desk in ana-oda
+    kernel.write_evrak(
+        dosya.id,
+        "kat-plani.md",
+        "# Kat ve Oda Planı\n- ana-oda: aktif oturum\n- arsiv-odasi: düzenli klasörler\n",
+        owner=agent_name,
+    )
+    kernel.write_evrak(
+        masa.id,
+        "gunluk-ozet.txt",
+        "Ajan-Mimar katları gezdi, ajan-ofisi/kat-1/arsiv-odasi düzenlendi ve evraklar yerleştirildi.",
+        owner=agent_name,
+    )
+
+    # 4. Agent posts completion note on ana-oda board
+    kernel.post_room_message(
+        oda.id,
+        actor=agent_name,
+        actor_kind="agent",
+        kind="done",
+        content="Katlar gezildi; ajan-mimar-masasi ve mavi-dolap/proje-klasoru düzenlendi.",
+    )
+    return {"agent": agent_name, "oda_id": oda.id, "masa_id": masa.id, "bina_id": bina.id}
 
 
 def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
@@ -279,6 +433,7 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     ancestors = [a.to_dict() for a in kernel.get_ancestors(node_id)] if node_id else []
                     children = [c.to_dict() for c in kernel.list_children(node_id)]
                     allowed = [t.value for t in kernel.allowed_children_for(node_id)]
+                    audit = [e.to_dict() for e in kernel.list_audit_log(limit=12)]
 
                     evrak_content = None
                     sessions = None
@@ -300,6 +455,7 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                             "evrak_content": evrak_content,
                             "sessions": sessions,
                             "board": board,
+                            "audit": audit,
                         },
                     )
                 except (KernelError, OntologyError) as exc:
@@ -320,6 +476,21 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     )
                     self._send_json(200, node.to_dict())
                     return
+                if self.path == "/api/gui/rename":
+                    node = kernel.rename_node(
+                        data["node_id"],
+                        data["new_name"],
+                        actor=data.get("actor"),
+                    )
+                    self._send_json(200, node.to_dict())
+                    return
+                if self.path == "/api/gui/delete":
+                    count = kernel.delete_node(
+                        data["node_id"],
+                        actor=data.get("actor"),
+                    )
+                    self._send_json(200, {"deleted": count})
+                    return
                 if self.path == "/api/gui/evrak":
                     evrak = kernel.write_evrak(
                         data["parent_id"],
@@ -328,6 +499,10 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                         owner=data.get("actor", "egemen"),
                     )
                     self._send_json(200, evrak.to_dict())
+                    return
+                if self.path == "/api/gui/run-agent":
+                    res = run_demo_agent(kernel)
+                    self._send_json(200, res)
                     return
                 self._send_json(404, {"error": "Not found"})
             except (KernelError, OntologyError, KeyError, ValueError) as exc:

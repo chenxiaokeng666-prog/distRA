@@ -601,6 +601,39 @@ class DistraKernel:
             raise KernelError(f"Yol çözülemedi: '{path_expr}'")
         return node
 
+    def rename_node(
+        self, node_id: str, new_name: str, *, actor: str | None = None
+    ) -> Node:
+        """Rename a spatial or document node while enforcing uniqueness and ACL."""
+        clean_name = new_name.strip()
+        if not clean_name or "/" in clean_name:
+            raise KernelError("Yeni isim boş olamaz ve '/' karakteri içeremez.")
+        if self.strict_acl and actor is not None:
+            self.require_write_access(actor, node_id)
+
+        with self._tx() as conn:
+            row = conn.execute("SELECT * FROM nodes WHERE id = ?", (node_id,)).fetchone()
+            if row is None:
+                raise KernelError(f"Yeniden adlandırılacak düğüm bulunamadı: {node_id}")
+            try:
+                conn.execute(
+                    "UPDATE nodes SET name = ? WHERE id = ?", (clean_name, node_id)
+                )
+            except sqlite3.IntegrityError as exc:
+                raise KernelError(
+                    f"Bu konumda '{clean_name}' ({row['node_type']}) zaten mevcut."
+                ) from exc
+            self._audit(
+                conn,
+                actor or row["owner"],
+                "rename",
+                node_id,
+                f"{row['name']} -> {clean_name}",
+            )
+            updated = conn.execute("SELECT * FROM nodes WHERE id = ?", (node_id,)).fetchone()
+            assert updated is not None
+            return _row_to_node(updated)
+
     def move_node(self, node_id: str, new_parent_id: str) -> Node:
         """Move a node to a new parent while enforcing all spatial invariants."""
         with self._tx() as conn:

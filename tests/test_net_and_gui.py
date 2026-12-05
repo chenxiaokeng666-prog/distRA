@@ -115,6 +115,51 @@ class TestDistraNetworkAndGUI(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(bad_req)
             self.assertEqual(ctx.exception.code, 400)
+
+            # Rename gui-dosyasi -> guncel-dosya
+            ren_req = urllib.request.Request(
+                f"{base}/api/gui/rename",
+                data=json.dumps(
+                    {
+                        "node_id": created["id"],
+                        "new_name": "guncel-dosya",
+                        "actor": "hakan",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(ren_req) as resp:
+                renamed = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(renamed["name"], "guncel-dosya")
+
+            # Run AI agent workflow via GUI endpoint
+            agent_req = urllib.request.Request(
+                f"{base}/api/gui/run-agent",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(agent_req) as resp:
+                agent_res = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(agent_res["agent"], "ajan-mimar")
+
+            # Verify agent created archive document and desk summary
+            evrak_archive = self.tr_kernel.resolve_path(
+                "/turkiye/disk-tr/anadolu/ajan-ofisi/kat-1/arsiv-odasi/mavi-dolap/proje-klasoru/mimari-rapor/kat-plani.md"
+            )
+            self.assertIn("Kat ve Oda Planı", self.tr_kernel.read_evrak(evrak_archive.id))
+
+            # Delete renamed file via GUI API
+            del_req = urllib.request.Request(
+                f"{base}/api/gui/delete",
+                data=json.dumps({"node_id": created["id"], "actor": "hakan"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(del_req) as resp:
+                deleted = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(deleted["deleted"], 1)
         finally:
             gui.stop()
 
