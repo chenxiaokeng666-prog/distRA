@@ -17,8 +17,17 @@ from typing import Any
 
 from .kernel import DistraKernel, KernelError
 from .medicavet_team import MEDICAVET_ROLES, ensure_medicavet_building
-from .ollama_agent import OllamaError, run_ollama_agent
+from .ollama_agent import OllamaError, generate_with_provider, run_ollama_agent
 from .ontology import NodeType, OntologyError, Role
+from .village import (
+    DECOR_CATALOG,
+    add_room_decor,
+    collect_recent_agent_outputs,
+    ensure_tech_village,
+    load_ai_providers,
+    load_decor,
+    save_ai_providers,
+)
 
 GUI_HTML = """<!DOCTYPE html>
 <html lang="tr">
@@ -152,6 +161,8 @@ GUI_HTML = """<!DOCTYPE html>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button class="crumb" id="cam-tps-btn" style="border-color:var(--accent);color:var(--accent);">TPS (3. Şahıs)</button>
             <button class="crumb" id="cam-fps-btn">FPS (1. Şahıs)</button>
+            <button class="crumb" id="btn-teleport-3d" style="border-color:#a78bfa;color:#a78bfa;">Işınlan (T)</button>
+            <button class="crumb" id="btn-decor-3d" style="border-color:#4ade80;color:#4ade80;">Eşya / Tablo (B)</button>
             <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
             <button class="crumb" id="btn-fullscreen-3d">Tam Ekran</button>
             <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
@@ -161,15 +172,82 @@ GUI_HTML = """<!DOCTYPE html>
           <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
           <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
           <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(255,255,255,0.16);font-size:12px;color:#e6edf7;pointer-events:none;">Mod: TPS</div>
+
+          <div id="twin3d-teleport-modal" style="display:none;position:absolute;top:14px;left:14px;width:320px;max-height:76%;overflow-y:auto;background:rgba(10,14,22,0.92);border:1px solid #a78bfa;border-radius:12px;padding:14px;z-index:10;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="color:#a78bfa;font-size:13px;">Araziler &amp; Binalara Işınlan (T)</strong>
+              <button class="crumb" id="close-teleport-3d">Kapat</button>
+            </div>
+            <div id="teleport-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+
+          <div id="twin3d-decor-modal" style="display:none;position:absolute;top:14px;right:14px;width:270px;background:rgba(10,14,22,0.92);border:1px solid #4ade80;border-radius:12px;padding:14px;z-index:10;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="color:#4ade80;font-size:13px;">Sims Eşya &amp; Duvar Tablosu</strong>
+              <button class="crumb" id="close-decor-3d">Kapat</button>
+            </div>
+            <div class="hint" id="decor-room-hint" style="margin-bottom:8px;">Bir odanın içine girip eşya veya tablo yerleştirin.</div>
+            <div id="decor-catalog-btns" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+
+          <div id="twin3d-desk-modal" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);max-height:82%;overflow-y:auto;background:rgba(12,17,27,0.95);border:2px solid var(--gold);border-radius:14px;padding:18px;z-index:15;box-shadow:0 24px 60px rgba(0,0,0,0.75);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong id="desk-modal-title" style="color:var(--gold);font-size:15px;">Masaya Oturuldu</strong>
+              <button class="crumb" id="stand-up-btn" style="border-color:var(--gold);color:var(--gold);">Masadan Kalk (Esc)</button>
+            </div>
+            <div id="desk-modal-docs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+            <input id="desk-modal-evrak-name" placeholder="Yeni/mevcut evrak adı (ör. notlar.txt)" style="width:100%;margin-bottom:8px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:8px;font-size:12px;" />
+            <textarea id="desk-modal-evrak-body" placeholder="Masada otururken evrak içeriğini yazın..." style="min-height:170px;margin-bottom:10px;"></textarea>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button class="new-btn" id="desk-modal-save-btn">Masaya Kaydet</button>
+              <button class="crumb" id="desk-modal-open2d-btn">2D Masada Aç</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div id="staff-view" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
           <h2 style="margin:0;font-size:18px;">Personel, Yetki &amp; AI Entegrasyonu</h2>
-          <button class="new-btn" id="seed-medicavet-btn">Medicavet 4'lü Ekibi Yükle</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="new-btn" id="seed-village-btn" style="border-color:#4ade80;color:#4ade80;">Teknoloji Köyü (Çoklu Arazi) Yükle</button>
+            <button class="new-btn" id="seed-medicavet-btn">Medicavet 4'lü Ekibi Yükle</button>
+          </div>
         </div>
         <div class="list-item" id="ai-status-box" style="margin-bottom:14px;">Ollama modelleri kontrol ediliyor...</div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
+          <h3 style="margin-bottom:10px;">AI Sağlayıcı Bağlantıları (Ollama / ChatGPT / Gemini)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:10px;">
+            <div>
+              <label class="hint">Aktif Sağlayıcı</label>
+              <select id="prov-active" style="width:100%;margin-top:4px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;">
+                <option value="ollama">Ollama (Yerel GPU/CPU)</option>
+                <option value="openai">ChatGPT (OpenAI API)</option>
+                <option value="gemini">Gemini (Google API)</option>
+              </select>
+            </div>
+            <div>
+              <label class="hint">OpenAI (ChatGPT) API Key</label>
+              <input id="prov-openai-key" type="password" placeholder="sk-..." style="width:100%;margin-top:4px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            </div>
+            <div>
+              <label class="hint">ChatGPT Model</label>
+              <input id="prov-openai-model" value="gpt-4o-mini" style="width:100%;margin-top:4px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            </div>
+            <div>
+              <label class="hint">Google Gemini API Key</label>
+              <input id="prov-gemini-key" type="password" placeholder="AIza..." style="width:100%;margin-top:4px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            </div>
+            <div>
+              <label class="hint">Gemini Model</label>
+              <input id="prov-gemini-model" value="gemini-2.5-flash" style="width:100%;margin-top:4px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;" />
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button class="new-btn" id="save-providers-btn">AI Sağlayıcılarını Kaydet</button>
+            <span id="prov-save-status" class="hint"></span>
+          </div>
+        </div>
         <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
           <h3 style="margin-bottom:10px;">Yeni AI Personel Oluştur &amp; Yetkilendir</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px;">
@@ -196,6 +274,10 @@ GUI_HTML = """<!DOCTYPE html>
       </div>
     </div>
     <aside>
+      <div>
+        <h3>Son AI Ajan Çıktıları</h3>
+        <div id="recent-outputs-box" class="hint">Henüz ajan raporu yok.</div>
+      </div>
       <div>
         <h3>Sağ Tık → Yeni Kontratı</h3>
         <div id="allowed-box" class="hint"></div>
@@ -274,6 +356,25 @@ GUI_HTML = """<!DOCTYPE html>
         bc.appendChild(b);
       });
 
+      // Render Son AI Ajan Çıktıları in right panel
+      const roBox = document.getElementById("recent-outputs-box");
+      if (roBox) {
+        const outs = data.recent_agent_outputs || [];
+        if (!outs.length) {
+          roBox.innerHTML = `<div class="hint">Henüz ajan raporu yok.</div>`;
+        } else {
+          roBox.innerHTML = "";
+          outs.slice(0, 6).forEach(o => {
+            const d = document.createElement("div");
+            d.className = "list-item";
+            d.style.cursor = "pointer";
+            d.innerHTML = `<strong style="color:var(--accent)">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><br/><span class="hint">${o.preview.slice(0, 95)}...</span>`;
+            d.onclick = () => { switchTab("spaces"); load(o.id); };
+            roBox.appendChild(d);
+          });
+        }
+      }
+
       // Render architectural building/floor/room switcher (non-folder spatial navigation)
       if (data.sovereignty) {
         document.getElementById("sovereignty-box").innerHTML =
@@ -287,7 +388,7 @@ GUI_HTML = """<!DOCTYPE html>
           grp.className = "arch-group";
           const bTitle = document.createElement("div");
           bTitle.className = "arch-bldg";
-          bTitle.textContent = `${b.node_type === "saray" ? "🏰" : "🏢"} ${b.name}`;
+          bTitle.textContent = (b.node_type === "saray" ? "🏰 " : "🏢 ") + b.name + (b.arazi_name ? ` (${b.arazi_name})` : "");
           bTitle.onclick = () => load(b.id);
           grp.appendChild(bTitle);
           (b.floors || []).forEach(f => {
@@ -733,7 +834,7 @@ GUI_HTML = """<!DOCTYPE html>
         return sp;
       }
 
-      function addOfficeDesk(dx, dy, dz, roomLabel, targetId) {
+      function addOfficeDesk(dx, dy, dz, roomLabel, masaId) {
         const deskGroup = new THREE.Group();
         const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.7 });
         const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.0), woodMat);
@@ -744,17 +845,20 @@ GUI_HTML = """<!DOCTYPE html>
           leg.position.set(lx, 0.375, lz);
           deskGroup.add(leg);
         });
-        // Monitor + glowing screen
         const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
         stand.position.set(0, 0.9, -0.2);
         const screen = new THREE.Mesh(
-          new THREE.BoxGeometry(0.78, 0.48, 0.06),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x14b8a6, emissiveIntensity: 0.55 })
+          new THREE.BoxGeometry(0.86, 0.52, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x14b8a6, emissiveIntensity: 0.6 })
         );
         screen.position.set(0, 1.15, -0.2);
-        screen.userData = { targetId, label: roomLabel };
+        screen.userData = {
+          kind: "masa",
+          targetId: masaId,
+          label: roomLabel + " (Otur & Yaz)",
+          sitPos: { x: dx, y: dy, z: dz + 0.95 }
+        };
         deskGroup.add(stand, screen);
-        // Chair
         const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
         seat.position.set(0, 0.45, 0.72);
         const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
@@ -765,77 +869,205 @@ GUI_HTML = """<!DOCTYPE html>
         return screen;
       }
 
+      function addCabinet(cx, cy, cz, roomLabel, dolapId) {
+        const cab = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(1.3, 2.0, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.55 })
+        );
+        body.position.y = 1.0;
+        body.userData = { kind: "dolap", targetId: dolapId, label: roomLabel + " (Dolabı Aç)" };
+        cab.add(body);
+        [0.45, 1.0, 1.55].forEach(hy => {
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+          handle.position.set(0, hy, 0.34);
+          cab.add(handle);
+        });
+        cab.position.set(cx, cy, cz);
+        scene.add(cab);
+        return body;
+      }
+
+      const agentAvatars = [];
+      function addAgentPerson(ax, ay, az, agentName, targetId) {
+        const ag = new THREE.Group();
+        const suit = new THREE.Mesh(
+          new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.24, 0.65, 4, 8) : new THREE.BoxGeometry(0.5, 1.0, 0.32),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.35 })
+        );
+        suit.position.y = 0.72;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.21, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a })
+        );
+        head.position.y = 1.45;
+        const visor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.1, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x5eead4, emissiveIntensity: 0.8 })
+        );
+        visor.position.set(0, 1.47, -0.16);
+        suit.userData = { kind: "agent", targetId, label: `AI Personel: ${agentName}` };
+        const lbl = makeLabelSprite(agentName, "#10b981");
+        lbl.scale.set(1.9, 0.44, 1);
+        lbl.position.y = 2.05;
+        ag.add(suit, head, visor, lbl);
+        ag.position.set(ax, ay, az);
+        ag.userData = { baseY: ay, phase: Math.random() * 6.28 };
+        scene.add(ag);
+        agentAvatars.push(ag);
+        return suit;
+      }
+
+      function addDecorMesh(rx, ry, rz, dec) {
+        const g = new THREE.Group();
+        const t = dec.type || "bitki";
+        if (t === "bitki") {
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0x9a3412 }));
+          pot.position.y = 0.18;
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+          leaf.position.y = 0.55;
+          g.add(pot, leaf);
+        } else if (t === "lamba") {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+          pole.position.y = 0.8;
+          const shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.32, 10), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.6 }));
+          shade.position.y = 1.65;
+          g.add(pole, shade);
+        } else if (t === "kahve") {
+          const tbl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.45), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+          tbl.position.y = 0.38;
+          const mach = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.3), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+          mach.position.y = 0.96;
+          g.add(tbl, mach);
+        } else if (t === "raf") {
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.35), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          shelf.position.y = 0.9;
+          g.add(shelf);
+        } else {
+          // Wall painting (tablo-*)
+          const artColor = t === "tablo-manzara" ? 0x38bdf8 : (t === "tablo-teknoloji" ? 0x8b5cf6 : 0x14b8a6);
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.07), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          const art = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.7, 0.08), new THREE.MeshStandardMaterial({ color: artColor, emissive: artColor, emissiveIntensity: 0.25 }));
+          g.add(frame, art);
+        }
+        g.position.set(rx + (dec.x || 0), ry + (dec.y || 0), rz + (dec.z || 0));
+        scene.add(g);
+      }
+
       const clickTargets = [];
-      map.forEach((b, bi) => {
-        const bx = (bi - (map.length - 1) / 2) * 16.5;
+      const roomCenters = [];
+      const teleportTargets = [];
+      const landCounters = {};
+
+      map.forEach((b) => {
+        const li = b.land_index || 0;
+        const localIdx = landCounters[li] || 0;
+        landCounters[li] = localIdx + 1;
+        const bx = (localIdx - 0.5) * 16.5;
+        const bz = -li * 30;
         const isSaray = b.node_type === "saray";
         const floors = b.floors || [];
         const wallColor = isSaray ? 0xd97706 : 0x3b82f6;
         const wallMat = new THREE.MeshStandardMaterial({ color: isSaray ? 0xe7d3b0 : 0xcbd5e1, roughness: 0.85 });
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35 });
 
-        const bLabel = makeLabelSprite(b.name, isSaray ? "#fbbf24" : "#60a5fa");
-        bLabel.position.set(bx, floors.length * 3.8 + 2.8, 0);
+        if (localIdx === 0 && li > 0) {
+          const road = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.06, 30), new THREE.MeshStandardMaterial({ color: 0x526075 }));
+          road.position.set(0, 0.03, bz + 15);
+          scene.add(road);
+          const lRoad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x526075 }));
+          lRoad.position.set(0, 0.03, bz + 5);
+          scene.add(lRoad);
+          const sign = makeLabelSprite("Arazi: " + (b.arazi_name || "köy"), "#4ade80");
+          sign.position.set(-10, 2.8, bz + 10);
+          scene.add(sign);
+        }
+
+        const bLabel = makeLabelSprite(`${b.name} (${b.arazi_name || ""})`, isSaray ? "#fbbf24" : "#60a5fa");
+        bLabel.position.set(bx, floors.length * 3.8 + 2.8, bz);
         scene.add(bLabel);
+        teleportTargets.push({ label: `${b.arazi_name || "disk0"} → ${b.name}`, x: bx, y: 0, z: bz + 8.5 });
 
         floors.forEach((fl, fi) => {
           const fy = fi * 3.8 + 0.08;
           const rooms = fl.rooms || [];
-          const bWidth = Math.max(11, rooms.length * 4.4);
+          const bWidth = Math.max(11, rooms.length * 4.6);
           const bDepth = 8.4;
 
-          // Warm wooden floor + roof slab
           const floorSlab = new THREE.Mesh(
             new THREE.BoxGeometry(bWidth, 0.16, bDepth),
             new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.8 })
           );
-          floorSlab.position.set(bx, fy, 0);
+          floorSlab.position.set(bx, fy, bz);
           scene.add(floorSlab);
 
           const ceiling = new THREE.Mesh(
             new THREE.BoxGeometry(bWidth + 0.4, 0.22, bDepth + 0.4),
             new THREE.MeshStandardMaterial({ color: wallColor })
           );
-          ceiling.position.set(bx, fy + 3.65, 0);
+          ceiling.position.set(bx, fy + 3.65, bz);
           scene.add(ceiling);
 
-          // Back wall & Side walls
           const backWall = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 3.6, 0.25), wallMat);
-          backWall.position.set(bx, fy + 1.8, -bDepth / 2);
+          backWall.position.set(bx, fy + 1.8, bz - bDepth / 2);
           const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
-          leftWall.position.set(bx - bWidth / 2, fy + 1.8, 0);
+          leftWall.position.set(bx - bWidth / 2, fy + 1.8, bz);
           const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
-          rightWall.position.set(bx + bWidth / 2, fy + 1.8, 0);
+          rightWall.position.set(bx + bWidth / 2, fy + 1.8, bz);
           scene.add(backWall, leftWall, rightWall);
 
-          // Front facade with open walk-in doorway in the center
-          const sideFrontW = (bWidth - 3.0) / 2;
+          const sideFrontW = (bWidth - 3.2) / 2;
           if (sideFrontW > 0.2) {
             const flWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
-            flWall.position.set(bx - bWidth / 2 + sideFrontW / 2, fy + 1.8, bDepth / 2);
+            flWall.position.set(bx - bWidth / 2 + sideFrontW / 2, fy + 1.8, bz + bDepth / 2);
             const frWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
-            frWall.position.set(bx + bWidth / 2 - sideFrontW / 2, fy + 1.8, bDepth / 2);
+            frWall.position.set(bx + bWidth / 2 - sideFrontW / 2, fy + 1.8, bz + bDepth / 2);
             scene.add(flWall, frWall);
           }
 
-          // Rooms inside the building with divider walls & real desks
           rooms.forEach((rm, ri) => {
             const roomSpan = bWidth / Math.max(1, rooms.length);
             const rx = bx - bWidth / 2 + roomSpan * (ri + 0.5);
             if (ri > 0) {
               const divX = bx - bWidth / 2 + roomSpan * ri;
               const divWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.4, bDepth * 0.65), wallMat);
-              divWall.position.set(divX, fy + 1.7, -bDepth * 0.15);
+              divWall.position.set(divX, fy + 1.7, bz - bDepth * 0.15);
               scene.add(divWall);
             }
-            const targetId = rm.main_masa_id || rm.id;
             const roomTitle = `${b.name} / ${rm.name}`;
-            const screenTarget = addOfficeDesk(rx, fy + 0.08, -1.2, roomTitle, targetId);
-            clickTargets.push(screenTarget);
+            roomCenters.push({ id: rm.id, name: rm.name, label: roomTitle, x: rx, y: fy + 0.08, z: bz });
+            teleportTargets.push({ label: `  ↳ ${b.name} / ${rm.name}`, x: rx, y: fy, z: bz + 2.8 });
+
+            // Render real Desks ONLY if room has Masas; render Cabinets if it has Dolaps
+            const masas = rm.masas || [];
+            const dolaps = rm.dolaps || [];
+            masas.forEach((ms, mi) => {
+              const mx = rx + (mi - (masas.length - 1) / 2) * 2.1;
+              const deskScreen = addOfficeDesk(mx, fy + 0.08, bz - 1.2, `${roomTitle} (${ms.name})`, ms.id);
+              clickTargets.push(deskScreen);
+            });
+            dolaps.forEach((dl, di) => {
+              const dxOff = masas.length ? (rx + 1.5) : (rx + (di - (dolaps.length - 1) / 2) * 1.6);
+              const dzOff = masas.length ? (bz - 3.3) : (bz - 1.5);
+              const cabMesh = addCabinet(dxOff, fy + 0.08, dzOff, `${roomTitle} (${dl.name})`, dl.id);
+              clickTargets.push(cabMesh);
+            });
+
+            // Render AI Agent Persons inside their room
+            (rm.agents || []).forEach((ag, ai) => {
+              const agX = rx + (ai % 2 === 0 ? 0.55 : -0.55);
+              const agMesh = addAgentPerson(agX, fy + 0.08, bz - 0.45, ag.actor, ag.masa_id || rm.main_masa_id || rm.id);
+              clickTargets.push(agMesh);
+            });
+
+            // Render Sims-style room decor & wall paintings
+            (rm.decor || []).forEach((dec) => {
+              addDecorMesh(rx, fy + 0.08, bz, dec);
+            });
 
             const rLabel = makeLabelSprite(rm.name, "#5eead4");
             rLabel.scale.set(2.4, 0.55, 1);
-            rLabel.position.set(rx, fy + 2.35, -1.2);
+            rLabel.position.set(rx, fy + 2.55, bz - 1.2);
             scene.add(rLabel);
           });
         });
@@ -845,7 +1077,7 @@ GUI_HTML = """<!DOCTYPE html>
             new THREE.ConeGeometry(3.2, 2.2, 12),
             new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 })
           );
-          dome.position.set(bx, floors.length * 3.8 + 1.2, 0);
+          dome.position.set(bx, floors.length * 3.8 + 1.2, bz);
           scene.add(dome);
         }
       });
@@ -926,20 +1158,157 @@ GUI_HTML = """<!DOCTYPE html>
         }
       };
 
+      let sittingAt = null;
+      const tpModal = document.getElementById("twin3d-teleport-modal");
+      const tpList = document.getElementById("teleport-list");
+      const decModal = document.getElementById("twin3d-decor-modal");
+      const decBtns = document.getElementById("decor-catalog-btns");
+      const deskModal = document.getElementById("twin3d-desk-modal");
+
+      function populateTeleport() {
+        tpList.innerHTML = "";
+        teleportTargets.forEach(t => {
+          const btn = document.createElement("button");
+          btn.className = "crumb";
+          btn.style.textAlign = "left";
+          btn.textContent = t.label;
+          btn.onclick = () => {
+            sittingAt = null;
+            deskModal.style.display = "none";
+            playerRig.position.set(t.x, t.y, t.z);
+            yaw = 0; pitch = -0.05;
+            tpModal.style.display = "none";
+          };
+          tpList.appendChild(btn);
+        });
+      }
+      populateTeleport();
+
+      document.getElementById("btn-teleport-3d").onclick = () => {
+        tpModal.style.display = tpModal.style.display === "none" ? "block" : "none";
+      };
+      document.getElementById("close-teleport-3d").onclick = () => { tpModal.style.display = "none"; };
+
+      function findNearestRoom() {
+        let best = null, bestD = 999;
+        roomCenters.forEach(rc => {
+          const d = Math.hypot(playerRig.position.x - rc.x, playerRig.position.z - rc.z) + Math.abs(playerRig.position.y - rc.y) * 2;
+          if (d < bestD) { bestD = d; best = rc; }
+        });
+        return bestD < 8 ? best : null;
+      }
+
+      const catalog = data.decor_catalog || {};
+      decBtns.innerHTML = "";
+      Object.entries(catalog).forEach(([key, meta]) => {
+        const b = document.createElement("button");
+        b.className = "crumb";
+        b.style.textAlign = "left";
+        b.textContent = `+ ${meta.label}`;
+        b.onclick = async () => {
+          const rm = findNearestRoom();
+          if (!rm) { alert("Lütfen önce bir odanın içine yürüyün."); return; }
+          const isWall = meta.kind === "wall";
+          const dx = isWall ? 0 : (Math.random() - 0.5) * 2.4;
+          const dy = isWall ? 2.1 : 0;
+          const dz = isWall ? -3.95 : (Math.random() - 0.5) * 2.0 + 0.5;
+          try {
+            await api("/api/gui/decor", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ room_id: rm.id, type: key, x: dx, y: dy, z: dz })
+            });
+            addDecorMesh(rm.x, rm.y, rm.z, { type: key, x: dx, y: dy, z: dz });
+          } catch (err) { alert(err.message); }
+        };
+        decBtns.appendChild(b);
+      });
+
+      document.getElementById("btn-decor-3d").onclick = () => {
+        const rm = findNearestRoom();
+        document.getElementById("decor-room-hint").textContent = rm ? `Aktif Oda: ${rm.label}` : "Bir odanın içine yürüyün.";
+        decModal.style.display = decModal.style.display === "none" ? "block" : "none";
+      };
+      document.getElementById("close-decor-3d").onclick = () => { decModal.style.display = "none"; };
+
+      async function openDeskModal(target) {
+        sittingAt = target.userData.sitPos || null;
+        if (sittingAt) {
+          playerRig.position.set(sittingAt.x, sittingAt.y, sittingAt.z);
+          yaw = 0; pitch = -0.15;
+        }
+        document.getElementById("desk-modal-title").textContent = target.userData.label;
+        const docsEl = document.getElementById("desk-modal-docs");
+        docsEl.innerHTML = `<span class="hint">Evraklar yükleniyor...</span>`;
+        deskModal.style.display = "block";
+        try {
+          const st = await api(`/api/gui/state?node_id=${encodeURIComponent(target.userData.targetId)}`);
+          docsEl.innerHTML = "";
+          (st.children || []).filter(c => c.node_type === "evrak").forEach(ev => {
+            const btn = document.createElement("button");
+            btn.className = "crumb";
+            btn.textContent = ev.name.replace(/\\.(txt|md)$/i, "");
+            btn.onclick = async () => {
+              const evSt = await api(`/api/gui/state?node_id=${encodeURIComponent(ev.id)}`);
+              document.getElementById("desk-modal-evrak-name").value = ev.name;
+              document.getElementById("desk-modal-evrak-body").value = evSt.evrak_content || "";
+            };
+            docsEl.appendChild(btn);
+          });
+          if (!docsEl.children.length) docsEl.innerHTML = `<span class="hint">Masada henüz evrak yok; aşağıdan yazabilirsiniz.</span>`;
+        } catch (err) {
+          docsEl.innerHTML = `<span class="hint">${err.message}</span>`;
+        }
+        document.getElementById("desk-modal-save-btn").onclick = async () => {
+          const name = document.getElementById("desk-modal-evrak-name").value.trim() || "masa-notu.txt";
+          const content = document.getElementById("desk-modal-evrak-body").value;
+          try {
+            await api("/api/gui/evrak", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ parent_id: target.userData.targetId, name, content, actor: state.actor })
+            });
+            openDeskModal(target);
+          } catch (err) { alert(err.message); }
+        };
+        document.getElementById("desk-modal-open2d-btn").onclick = () => {
+          deskModal.style.display = "none";
+          sittingAt = null;
+          switchTab("spaces");
+          load(target.userData.targetId);
+        };
+      }
+
+      document.getElementById("stand-up-btn").onclick = () => {
+        sittingAt = null;
+        deskModal.style.display = "none";
+      };
+
       function openTarget(target) {
         if (!target) return;
         if (document.pointerLockElement === dom) document.exitPointerLock();
+        if (target.userData.kind === "masa" || target.userData.kind === "agent") {
+          openDeskModal(target);
+          return;
+        }
         switchTab("spaces");
         load(target.userData.targetId);
       }
 
       const onKeyDown = (e) => {
         if (document.getElementById("twin3d-view").style.display === "none") return;
+        if (e.key === "Escape" && sittingAt) {
+          sittingAt = null;
+          deskModal.style.display = "none";
+          return;
+        }
         if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
         const k = e.key.toLowerCase();
         keys[k] = true;
         if (k === "v") setCamMode(camMode === "tps" ? "fps" : "tps");
         if (k === "f") document.getElementById("btn-fullscreen-3d").click();
+        if (k === "t") document.getElementById("btn-teleport-3d").click();
+        if (k === "b") document.getElementById("btn-decor-3d").click();
         if (k === "e" && hoveredTarget) openTarget(hoveredTarget);
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       };
@@ -1027,23 +1396,29 @@ GUI_HTML = """<!DOCTYPE html>
           }
         }
 
-        const len = Math.hypot(mx, mz);
-        if (len > 0.001) {
-          playerRig.position.x = Math.max(-70, Math.min(70, playerRig.position.x + (mx / len) * speed));
-          playerRig.position.z = Math.max(-70, Math.min(70, playerRig.position.z + (mz / len) * speed));
+        if (!sittingAt) {
+          const len = Math.hypot(mx, mz);
+          if (len > 0.001) {
+            playerRig.position.x = Math.max(-70, Math.min(70, playerRig.position.x + (mx / len) * speed));
+            playerRig.position.z = Math.max(-90, Math.min(70, playerRig.position.z + (mz / len) * speed));
+          }
+          if (my !== 0) {
+            playerRig.position.y = Math.max(0, Math.min(18, playerRig.position.y + my * speed));
+          }
         }
-        if (my !== 0) {
-          playerRig.position.y = Math.max(0, Math.min(18, playerRig.position.y + my * speed));
-        }
+
+        // Subtle live animation for AI Agent Persons
+        const tNow = (now || performance.now()) * 0.003;
+        agentAvatars.forEach(ag => {
+          ag.position.y = ag.userData.baseY + Math.sin(tNow + ag.userData.phase) * 0.035;
+        });
 
         avatarGroup.rotation.y = yaw;
 
         if (!renderer.xr.isPresenting) {
           if (camMode === "fps") {
-            camera.position.set(0, 1.65, 0);
-            camera.rotation.order = "YXZ";
-            camera.rotation.y = yaw;
-            camera.rotation.x = pitch;
+            camera.position.set(0, sittingAt ? 1.25 : 1.65, 0);
+            camera.rotation.set(pitch, yaw, 0, "YXZ");
           } else {
             const camY = 1.6 - Math.sin(pitch) * tpsDist * 0.75;
             const horiz = Math.cos(pitch * 0.6) * tpsDist;
@@ -1082,6 +1457,20 @@ GUI_HTML = """<!DOCTYPE html>
     }
 
     async function loadStaffView() {
+      try {
+        const st = await api("/api/gui/state");
+        const prov = st.ai_providers || {};
+        if (prov.active_provider) document.getElementById("prov-active").value = prov.active_provider;
+        if (prov.openai) {
+          document.getElementById("prov-openai-model").value = prov.openai.model || "gpt-4o-mini";
+          if (prov.openai.configured) document.getElementById("prov-openai-key").placeholder = "Kayıtlı: " + prov.openai.api_key;
+        }
+        if (prov.gemini) {
+          document.getElementById("prov-gemini-model").value = prov.gemini.model || "gemini-2.5-flash";
+          if (prov.gemini.configured) document.getElementById("prov-gemini-key").placeholder = "Kayıtlı: " + prov.gemini.api_key;
+        }
+      } catch (e) {}
+
       try {
         const m = await api("/api/gui/models");
         const box = document.getElementById("ai-status-box");
@@ -1176,10 +1565,45 @@ GUI_HTML = """<!DOCTYPE html>
         await api("/api/gui/staff/seed-medicavet", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: document.getElementById("st-model").value || "qwen2.5:1.5b" })
+          body: JSON.stringify({ model: document.getElementById("st-model").value || "qwen2.5:3b" })
         });
         loadStaffView();
       } catch (err) { alert(err.message); }
+    };
+
+    document.getElementById("seed-village-btn").onclick = async () => {
+      try {
+        const res = await api("/api/gui/village/seed", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        alert("Teknoloji Köyü yüklendi: " + (res.lands || []).join(", "));
+        load(state.current_id);
+        loadStaffView();
+      } catch (err) { alert(err.message); }
+    };
+
+    document.getElementById("save-providers-btn").onclick = async () => {
+      const status = document.getElementById("prov-save-status");
+      status.textContent = "Kaydediliyor...";
+      try {
+        const payload = {
+          active_provider: document.getElementById("prov-active").value,
+          openai: {
+            model: document.getElementById("prov-openai-model").value.trim() || "gpt-4o-mini",
+            api_key: document.getElementById("prov-openai-key").value.trim()
+          },
+          gemini: {
+            model: document.getElementById("prov-gemini-model").value.trim() || "gemini-2.5-flash",
+            api_key: document.getElementById("prov-gemini-key").value.trim()
+          }
+        };
+        const res = await api("/api/gui/ai-providers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        status.textContent = "Kaydedildi! Aktif: " + res.active_provider;
+      } catch (err) {
+        status.textContent = "Hata: " + err.message;
+      }
     };
 
     load(null);
@@ -1281,7 +1705,7 @@ def _default_desk_id(kernel: DistraKernel) -> str | None:
 
 
 def _build_world_map(kernel: DistraKernel) -> tuple[dict[str, str] | None, list[dict[str, Any]]]:
-    """Build architectural Building -> Floor -> Room map for the left navigator."""
+    """Build architectural Land -> Building -> Floor -> Room map for 2D & 3D views."""
     countries = kernel.list_children(None, NodeType.ULKE)
     if not countries:
         return None, []
@@ -1289,25 +1713,60 @@ def _build_world_map(kernel: DistraKernel) -> tuple[dict[str, str] | None, list[
     arazis = kernel.list_children(ulke.id, NodeType.ARAZI)
     if not arazis:
         return {"ulke": ulke.name, "arazi": "-", "beylik": "-"}, []
-    arazi = arazis[0]
-    beyliks = kernel.list_children(arazi.id, NodeType.BEYLIK)
-    if not beyliks:
-        return {"ulke": ulke.name, "arazi": arazi.name, "beylik": "-"}, []
-    beylik = beyliks[0]
-    sov = {"ulke": ulke.name, "arazi": arazi.name, "beylik": beylik.name}
 
+    decor_map = load_decor(kernel.root_dir)
+    sov: dict[str, str] | None = None
     buildings: list[dict[str, Any]] = []
-    for b in kernel.list_children(beylik.id):
-        if b.node_type not in (NodeType.SARAY, NodeType.BINA):
+    for li, arazi in enumerate(arazis):
+        beyliks = kernel.list_children(arazi.id, NodeType.BEYLIK)
+        if not beyliks:
+            if sov is None:
+                sov = {"ulke": ulke.name, "arazi": arazi.name, "beylik": "-"}
             continue
-        floors: list[dict[str, Any]] = []
-        for f in kernel.list_children(b.id, NodeType.KAT):
-            rooms: list[dict[str, Any]] = []
-            for r in kernel.list_children(f.id, NodeType.ODA):
-                main_m = kernel.get_child_by_name(r.id, "main", NodeType.MASA)
-                rooms.append({"id": r.id, "name": r.name, "main_masa_id": main_m.id if main_m else None})
-            floors.append({"id": f.id, "name": f.name, "rooms": rooms})
-        buildings.append({"id": b.id, "name": b.name, "node_type": b.node_type.value, "floors": floors})
+        for beylik in beyliks:
+            if sov is None:
+                sov = {"ulke": ulke.name, "arazi": arazi.name, "beylik": beylik.name}
+            for b in kernel.list_children(beylik.id):
+                if b.node_type not in (NodeType.SARAY, NodeType.BINA):
+                    continue
+                floors: list[dict[str, Any]] = []
+                for f in kernel.list_children(b.id, NodeType.KAT):
+                    rooms: list[dict[str, Any]] = []
+                    for r in kernel.list_children(f.id, NodeType.ODA):
+                        children = kernel.list_children(r.id)
+                        masas = [{"id": c.id, "name": c.name} for c in children if c.node_type == NodeType.MASA]
+                        dolaps = [{"id": c.id, "name": c.name} for c in children if c.node_type == NodeType.DOLAP]
+                        agents = [
+                            {"actor": s.actor, "role": s.role.value, "masa_id": s.masa_id}
+                            for s in kernel.list_room_sessions(r.id)
+                            if s.actor != ulke.owner
+                        ]
+                        rooms.append(
+                            {
+                                "id": r.id,
+                                "name": r.name,
+                                "main_masa_id": masas[0]["id"] if masas else None,
+                                "masas": masas,
+                                "dolaps": dolaps,
+                                "agents": agents,
+                                "decor": decor_map.get(r.id, []),
+                            }
+                        )
+                    floors.append({"id": f.id, "name": f.name, "rooms": rooms})
+                buildings.append(
+                    {
+                        "id": b.id,
+                        "name": b.name,
+                        "node_type": b.node_type.value,
+                        "arazi_id": arazi.id,
+                        "arazi_name": arazi.name,
+                        "beylik_name": beylik.name,
+                        "land_index": li,
+                        "floors": floors,
+                    }
+                )
+    if sov is None:
+        sov = {"ulke": ulke.name, "arazi": arazis[0].name, "beylik": "-"}
     return sov, buildings
 
 
@@ -1392,6 +1851,9 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                             "world_map": world_map,
                             "active_oda": active_oda.to_dict() if active_oda else None,
                             "room_furniture": room_furniture,
+                            "recent_agent_outputs": collect_recent_agent_outputs(kernel, limit=12),
+                            "decor_catalog": DECOR_CATALOG,
+                            "ai_providers": load_ai_providers(kernel.root_dir, mask_keys=True),
                         },
                     )
                 except (KernelError, OntologyError) as exc:
@@ -1457,10 +1919,23 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 if self.path == "/api/gui/run-ollama":
                     cur_id = data.get("current_node_id")
                     cur_path = kernel.format_path(cur_id) if cur_id else "/"
+                    prov_cfg = load_ai_providers(kernel.root_dir, mask_keys=False)
+                    provider = data.get("provider") or prov_cfg.get("active_provider", "ollama")
+                    if provider in ("openai", "gemini"):
+                        p_info = prov_cfg.get(provider, {})
+                        model_name = data.get("model") or p_info.get("model") or ("gpt-4o-mini" if provider == "openai" else "gemini-2.5-flash")
+                        reply = generate_with_provider(
+                            provider=provider,
+                            model=model_name,
+                            prompt=data["task"],
+                            api_key=p_info.get("api_key", ""),
+                        )
+                        self._send_json(200, {"actor": data.get("actor", "egemen"), "model": f"{provider}:{model_name}", "trace": [{"step": 1, "type": "provider", "tool": provider, "ok": True}], "final": reply})
+                        return
                     res = run_ollama_agent(
                         kernel,
                         task=data["task"],
-                        model=data.get("model", "qwen2.5:3b"),
+                        model=data.get("model", prov_cfg.get("ollama", {}).get("model", "qwen2.5:3b")),
                         actor=data.get("actor", "egemen"),
                         current_path=cur_path,
                     )
@@ -1525,6 +2000,25 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                         prev_evrak = f"{oda_p}/{r.masa_name}/{r.evrak_name}"
                         saved.append(s.to_dict())
                     self._send_json(200, {"seeded": saved})
+                    return
+                if self.path == "/api/gui/decor":
+                    items = add_room_decor(
+                        kernel.root_dir,
+                        data["room_id"],
+                        data["type"],
+                        x=float(data.get("x", 0.0)),
+                        y=float(data.get("y", 0.0)),
+                        z=float(data.get("z", 0.0)),
+                    )
+                    self._send_json(200, {"decor": items})
+                    return
+                if self.path == "/api/gui/ai-providers":
+                    saved_prov = save_ai_providers(kernel.root_dir, data)
+                    self._send_json(200, saved_prov)
+                    return
+                if self.path == "/api/gui/village/seed":
+                    res = ensure_tech_village(kernel)
+                    self._send_json(200, res)
                     return
                 self._send_json(404, {"error": "Not found"})
             except (KernelError, OntologyError, OllamaError, KeyError, ValueError) as exc:

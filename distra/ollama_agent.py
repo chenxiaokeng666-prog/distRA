@@ -308,3 +308,93 @@ def generate_specialist_report(
     except (urllib.error.URLError, TimeoutError) as exc:
         raise OllamaError(f"Ollama sunucusuna ulaşılamadı ({ollama_url}): {exc}") from exc
     return (data.get("message") or {}).get("content", "").strip()
+
+
+def generate_with_provider(
+    *,
+    provider: str,
+    model: str,
+    prompt: str,
+    system_prompt: str = "Sen distRA mekânsal işletim sistemi içinde çalışan bir yapay zekâ asistanısın. Kısa ve net yanıt ver.",
+    api_key: str = "",
+    ollama_url: str = "http://127.0.0.1:11434",
+) -> str:
+    """Unified pure-stdlib completion adapter for Ollama, OpenAI (ChatGPT), and Google Gemini."""
+    prov = (provider or "ollama").strip().lower()
+    if prov == "ollama":
+        endpoint = f"{ollama_url.rstrip('/')}/api/chat"
+        payload = {
+            "model": model or "qwen2.5:3b",
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            "stream": False,
+        }
+        headers = {"Content-Type": "application/json"}
+        req = urllib.request.Request(
+            endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return (data.get("message") or {}).get("content", "").strip()
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise OllamaError(f"Ollama hatası: {exc}") from exc
+
+    if prov in ("openai", "chatgpt"):
+        if not api_key:
+            raise OllamaError("ChatGPT (OpenAI) için API anahtarı gerekli.")
+        endpoint = "https://api.openai.com/v1/chat/completions"
+        payload = {
+            "model": model or "gpt-4o-mini",
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.3,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        }
+        req = urllib.request.Request(
+            endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            choices = data.get("choices") or []
+            return (choices[0].get("message") or {}).get("content", "").strip() if choices else ""
+        except urllib.error.HTTPError as exc:
+            raise OllamaError(f"OpenAI HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')[:180]}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise OllamaError(f"OpenAI bağlantı hatası: {exc}") from exc
+
+    if prov == "gemini":
+        if not api_key:
+            raise OllamaError("Gemini için API anahtarı gerekli.")
+        m = model or "gemini-2.5-flash"
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        }
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            cands = data.get("candidates") or []
+            parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
+            return parts[0].get("text", "").strip() if parts else ""
+        except urllib.error.HTTPError as exc:
+            raise OllamaError(f"Gemini HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')[:180]}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise OllamaError(f"Gemini bağlantı hatası: {exc}") from exc
+
+    raise OllamaError(f"Desteklenmeyen AI sağlayıcısı: {provider}")

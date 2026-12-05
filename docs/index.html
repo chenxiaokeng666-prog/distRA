@@ -1,189 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>distRA — Spatial, Non-Recursive OS Kernel &amp; MCP Server</title>
-  <meta name="description" content="No folders inside folders. A spatial, non-recursive OS kernel, flat filesystem interface, and stdio MCP server for humans and AI agents." />
+  <title>distRA — Spatial OS, Technology Village &amp; AI Agent Workspace</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --border: #232e42;
+      --bg: #070b12;
+      --panel: #0f1624;
+      --card: #151f32;
+      --border: #25344f;
       --text: #e6edf7;
-      --muted: #93a4bd;
+      --muted: #93a4bf;
       --accent: #5eead4;
-      --accent2: #60a5fa;
+      --blue: #60a5fa;
+      --gold: #fbbf24;
+      --green: #4ade80;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top, #131c2e, var(--bg) 60%);
-      color: var(--text);
-      line-height: 1.6;
-    }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 48px 20px; }
-    header { text-align: center; margin-bottom: 48px; }
-    .badge {
-      display: inline-block;
-      padding: 4px 12px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      font-size: 13px;
-      color: var(--accent);
-      background: rgba(94, 234, 212, 0.08);
-      margin-bottom: 16px;
-    }
-    h1 { font-size: 3rem; margin: 0 0 12px; letter-spacing: -0.03em; }
-    .sub { color: var(--muted); font-size: 1.15rem; max-width: 680px; margin: 0 auto 24px; }
-    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .btn {
-      padding: 10px 20px;
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 14px;
-      border: 1px solid var(--border);
-      color: var(--text);
-      background: var(--card);
-    }
-    .btn.primary { background: var(--accent); color: #071318; border-color: var(--accent); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 36px 0; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-    }
-    .card h3 { margin: 0 0 8px; color: var(--accent2); font-size: 1.05rem; }
-    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
-    .explorer {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px;
-      margin: 36px 0;
-    }
-    .layers { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-    .layer-btn {
-      background: #0d131d;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      cursor: pointer;
-      font-family: ui-monospace, monospace;
-      font-size: 13px;
-    }
-    .layer-btn.active { border-color: var(--accent); color: var(--accent); }
-    .panel {
-      background: #090d14;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      font-family: ui-monospace, monospace;
-      font-size: 13px;
-    }
-    pre {
-      background: #090d14;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      overflow-x: auto;
-      font-size: 13px;
-      color: #cfe3ff;
-    }
-    footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 48px; }
-    footer a { color: var(--accent2); }
+    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: radial-gradient(circle at 20% 0%, #13223b 0%, var(--bg) 55%); color: var(--text); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; }
+    header { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(10px); background: rgba(7, 11, 18, 0.85); border-bottom: 1px solid var(--border); }
+    .nav { max-width: 1140px; margin: 0 auto; padding: 14px 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; color: var(--accent); }
+    .nav-links { display: flex; gap: 18px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+    .nav-links a:hover { color: var(--text); }
+    .btn { display: inline-block; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; border: 1px solid var(--border); background: var(--card); color: var(--text); transition: transform .15s, border-color .15s; }
+    .btn:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #0d9488); border: none; color: #fff; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 22px; }
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .pill { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(94,234,212,0.12); border: 1px solid rgba(94,234,212,0.35); color: var(--accent); font-size: 12px; font-weight: 600; margin-bottom: 16px; }
+    h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.03em; }
+    .hero p { max-width: 740px; margin: 0 auto 28px; color: var(--muted); font-size: 18px; }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin: 40px 0; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .card h3 { margin: 0 0 10px; font-size: 18px; color: var(--accent); }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .ontology { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 28px; margin: 44px 0; }
+    .chain { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+    .node-pill { padding: 8px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); font-size: 13px; font-weight: 600; cursor: pointer; transition: .15s; }
+    .node-pill.active, .node-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .arrow { color: var(--muted); font-weight: 700; }
+    .detail-box { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: #090e17; border: 1px solid var(--border); font-size: 14px; color: var(--text); }
+    pre { background: #090d15; border: 1px solid var(--border); border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+    footer { border-top: 1px solid var(--border); padding: 28px 0; margin-top: 64px; text-align: center; color: var(--muted); font-size: 13px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div class="badge">v0.3.0 &bull; Digital Twin OS &amp; AI Governance &bull; MIT</div>
-      <h1>distRA</h1>
-      <p class="sub">
-        A digital twin of the physical world for next-generation IT governance and autonomous AI agents.
-        <strong>No folders inside folders.</strong>
+  <header>
+    <div class="nav">
+      <div class="logo">distRA Spatial OS</div>
+      <div class="nav-links">
+        <a href="#ontology">Mekânsal Mimari</a>
+        <a href="#features">3D / VR &amp; AI</a>
+        <a href="#fedora">Fedora &amp; Kurulum</a>
+        <a href="https://github.com/gitmuhammedalbayrak/distRA" target="_blank">GitHub</a>
+      </div>
+      <a class="btn btn-primary" href="https://github.com/gitmuhammedalbayrak/distRA" target="_blank">Repoyu İncele</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">No Nested Folders &bull; 3D FPS / TPS / WebXR &bull; Multi-Agent AI</div>
+      <h1>Klasör İçinde Klasör Devri Bitti.<br/>İşletim Sistemini Bir Dünya Gibi Yaşa.</h1>
+      <p>
+        <strong>distRA</strong>, hem insanlar hem yapay zekâ ajanları için tasarlanmış mekânsal bir işletim katmanıdır.
+        Dosyalar soyut dizin ağaçlarında kaybolmaz: <em>Ülke, Arazi, Bina, Kat, Oda ve Masa</em> düzeninde yaşar;
+        3D/VR Teknoloji Köyü'nde ajanlarla aynı odada çalışırsınız.
       </p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/gitmuhammedalbayrak/distRA">View on GitHub</a>
-        <a class="btn" href="https://github.com/gitmuhammedalbayrak/distRA/blob/main/docs/ARCHITECTURE.md">Architecture Spec</a>
-        <a class="btn" href="https://github.com/gitmuhammedalbayrak/distRA/releases/tag/v0.3.0">Release v0.3.0</a>
-      </div>
-    </header>
-
-    <section class="grid">
-      <div class="card">
-        <h3>Desk-First Desktop</h3>
-        <p>Boots directly onto the sovereign's main desk with an architectural Building/Floor/Room switcher — never nested folders.</p>
-      </div>
-      <div class="card">
-        <h3>AI Personnel &amp; Governance</h3>
-        <p>Create persistent AI staff from the UI, bind Ollama or MCP models, and grant exact spatial roles across rooms and desks.</p>
-      </div>
-      <div class="card">
-        <h3>Bootable Debian VM</h3>
-        <p>Includes a reproducible Podman + QEMU/KVM Debian Bookworm image that boots straight into the distRA shell, GUI, and federation.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#fedora">Fedora &amp; Hızlı Başlangıç</a>
+        <a class="btn" href="#ontology">Mimariyi Keşfet</a>
       </div>
     </section>
 
-    <section class="explorer">
-      <h2 style="margin:0 0 6px">Interactive Right-Click Contract (<code>allowed_children_for</code>)</h2>
-      <p style="margin:0;color:var(--muted);font-size:14px">Click any spatial layer to see what can be created directly inside it:</p>
-      <div class="layers" id="layers"></div>
-      <div class="panel" id="panel"></div>
+    <section class="grid-3" id="features">
+      <div class="card">
+        <h3>3D Teknoloji Köyü (FPS / TPS / VR)</h3>
+        <p>Tam ekran Three.js dünyasında gökyüzü, ağaçlar, çoklu araziler ve içine girilebilen odalar. <strong>V</strong> ile FPS/TPS geçin, <strong>T</strong> ile arazilere ışınlanın, <strong>B</strong> ile Sims tarzı eşya/tablo ekleyin veya WebXR başlıkla gezin.</p>
+      </div>
+      <div class="card">
+        <h3>AI Personeller Masanızda</h3>
+        <p>Ajanlar <code>/tmp</code>'de değil, kendi odalarında ve masalarında görünür 3D personeller olarak çalışır. <strong>Ollama</strong> (yerel GPU), <strong>ChatGPT (OpenAI)</strong> ve <strong>Gemini</strong> desteği tek panelde.</p>
+      </div>
+      <div class="card">
+        <h3>Katı Yetki &amp; Fiziksel Masa</h3>
+        <p>2D Linux masaüstü gerçek bir ahşap çalışma masası hissi verir. Masaya oturup evrak yazabilir, oda içi yetkileri (Egemen, Sahip, Eşya Sahibi, Ziyaretçi) ve denetim izlerini yönetebilirsiniz.</p>
+      </div>
     </section>
 
-    <section>
-      <h2>Quick Start</h2>
-      <pre>git clone https://github.com/gitmuhammedalbayrak/distRA.git
+    <section class="ontology" id="ontology">
+      <h2 style="margin:0 0 6px;">İnteraktif Mekânsal Ontoloji (Tıklayıp İnceleyin)</h2>
+      <p style="margin:0;color:var(--muted);font-size:14px;">Hiçbir varlık kendi türünü içeremez; dosya içinde dosya, bina içinde bina olmaz.</p>
+      <div class="chain" id="onto-chain"></div>
+      <div class="detail-box" id="onto-detail"></div>
+    </section>
+
+    <section id="fedora">
+      <h2>Fedora Kutular (Boxes), Podman &amp; Hızlı Başlangıç</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Yerel Kurulum (Python)</h3>
+          <pre>git clone https://github.com/gitmuhammedalbayrak/distRA.git
 cd distRA
-./bin/distra --root ./distra_world init
-./bin/distra --root ./distra_world shell</pre>
+./bin/distra --root ./distra_world gui --port 8484</pre>
+        </div>
+        <div class="card">
+          <h3>2. Fedora Podman / Konteyner</h3>
+          <pre>podman build -t distra-os -f distro/Containerfile .
+podman run -d --name distra -p 8484:8484 distra-os</pre>
+        </div>
+        <div class="card">
+          <h3>3. Fedora Kutular (GNOME Boxes)</h3>
+          <pre>./distro/build_fedora_box.sh
+# GNOME Kutular'da distro/out/distra-fedora-box.qcow2
+# veya ./distro/run_qemu.sh ile çalıştırın.</pre>
+        </div>
+      </div>
     </section>
+  </main>
 
-    <footer>
-      Built by <a href="https://github.com/gitmuhammedalbayrak">Muhammed Samil Albayrak</a> &bull;
-      <a href="https://github.com/gitmuhammedalbayrak/distRA/blob/main/README.tr.md">Türkçe Dokümantasyon</a>
-    </footer>
-  </div>
+  <footer>
+    distRA Spatial OS &bull; Açık Kaynak Mekânsal İşletim Sistemi ve AI Ajan Ekosistemi &bull;
+    <a href="https://github.com/gitmuhammedalbayrak/distRA" target="_blank">github.com/gitmuhammedalbayrak/distRA</a>
+  </footer>
 
   <script>
-    const ONTOLOGY = [
-      { id: "ulke", title: "ulke (Country)", role: "Network sovereignty & allegiance", allowed: ["arazi"], rule: "ulke ⊄ ulke" },
-      { id: "arazi", title: "arazi (Land / Disk)", role: "Physical or virtual storage medium", allowed: ["beylik"], rule: "arazi ⊄ arazi" },
-      { id: "beylik", title: "beylik (Hegemony / Root)", role: "OS administrative root domain", allowed: ["saray (max 1)", "bina (0..N)"], rule: "beylik ⊄ beylik" },
-      { id: "saray", title: "saray (Palace / Root User)", role: "Sovereign private residence", allowed: ["kat"], rule: "saray ⊄ saray" },
-      { id: "bina", title: "bina (Building / User)", role: "Standard user domain", allowed: ["kat"], rule: "bina ⊄ bina" },
-      { id: "kat", title: "kat (Floor / Workarea)", role: "Workspace / session group", allowed: ["oda"], rule: "kat ⊄ kat" },
-      { id: "oda", title: "oda (Room / Session)", role: "Active multi-actor session", allowed: ["masa", "dolap"], rule: "oda ⊄ oda" },
-      { id: "masa", title: "masa (Desk)", role: "Working desktop surface", allowed: ["klasor", "dosya", "evrak"], rule: "masa ⊄ masa" },
-      { id: "dolap", title: "dolap (Cabinet)", role: "Structured archive furniture", allowed: ["klasor", "dosya"], rule: "dolap ⊄ dolap" },
-      { id: "klasor", title: "klasor (Binder)", role: "Holds multiple files", allowed: ["dosya"], rule: "klasor ⊄ klasor" },
-      { id: "dosya", title: "dosya (File)", role: "Holds documents", allowed: ["evrak"], rule: "dosya ⊄ dosya" },
-      { id: "evrak", title: "evrak (Document)", role: "Flat blob in evrak_store/<id>.dat", allowed: ["(none)"], rule: "evrak ⊄ evrak" }
+    const STEPS = [
+      { k: "Ülke", d: "Egemenlik ve kimlik sınırı. Örnek: turkiye." },
+      { k: "Arazi", d: "Fiziksel disk veya Teknoloji Köyü bölgesi (disk0, ar-ge-koyu, uretim-vadisi). Araziler arası ışınlanma (T) desteklenir." },
+      { k: "Beylik", d: "Yönetim alanı (root/tenant). Her beylikte tek bir Saray ve birden fazla Bina olabilir." },
+      { k: "Saray / Bina", d: "3D dünyada yürünerek içine girilen mimari yapılar." },
+      { k: "Kat", d: "Bina içindeki dikey katmanlar (kat-1, kat-2)." },
+      { k: "Oda", d: "İnsan ve AI personellerin buluştuğu, panosu ve Sims tarzı dekorasyonu olan çalışma odası." },
+      { k: "Masa / Dolap", d: "Masada oturup evrak yazılır; sadece dolap varsa arşiv odası olarak 3D dolap görünür." },
+      { k: "Klasör → Dosya → Evrak", d: "Düz ve anlaşılır belge düzeni; içi boş klasör cehennemi yok." }
     ];
-    const layersEl = document.getElementById("layers");
-    const panelEl = document.getElementById("panel");
-    function select(idx) {
-      [...layersEl.children].forEach((b, i) => b.classList.toggle("active", i === idx));
-      const item = ONTOLOGY[idx];
-      panelEl.innerHTML =
-        `<div><strong>Layer:</strong> ${item.title}</div>` +
-        `<div><strong>Purpose:</strong> ${item.role}</div>` +
-        `<div><strong>Right-Click &rarr; New:</strong> [${item.allowed.join(", ")}]</div>` +
-        `<div><strong>Invariant:</strong> ${item.rule}</div>`;
-    }
-    ONTOLOGY.forEach((item, idx) => {
+    const chain = document.getElementById("onto-chain");
+    const detail = document.getElementById("onto-detail");
+    STEPS.forEach((s, i) => {
       const btn = document.createElement("button");
-      btn.className = "layer-btn";
-      btn.textContent = item.id;
-      btn.onclick = () => select(idx);
-      layersEl.appendChild(btn);
+      btn.className = "node-pill" + (i === 0 ? " active" : "");
+      btn.textContent = s.k;
+      btn.onclick = () => {
+        document.querySelectorAll(".node-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        detail.innerHTML = `<strong>${s.k}:</strong> ${s.d}`;
+      };
+      chain.appendChild(btn);
+      if (i < STEPS.length - 1) {
+        const arr = document.createElement("span");
+        arr.className = "arrow";
+        arr.textContent = "→";
+        chain.appendChild(arr);
+      }
     });
-    select(6);
+    detail.innerHTML = `<strong>${STEPS[0].k}:</strong> ${STEPS[0].d}`;
   </script>
 </body>
 </html>

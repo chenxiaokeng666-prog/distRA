@@ -1,0 +1,16 @@
+FROM registry.fedoraproject.org/fedora:41
+
+LABEL org.opencontainers.image.title="distRA Spatial OS"
+LABEL org.opencontainers.image.description="distRA Spatial Desktop, Technology Village & Multi-Agent AI Kernel"
+
+RUN dnf -y install python3 git && dnf clean all
+
+WORKDIR /opt/distra
+COPY . /opt/distra
+
+RUN chmod +x /opt/distra/bin/distra && mkdir -p /data/distra_world
+
+EXPOSE 8484
+ENV DISTRA_ROOT=/data/distra_world
+
+CMD ["/opt/distra/bin/distra", "--root", "/data/distra_world", "gui", "--host", "0.0.0.0", "--port", "8484"]
