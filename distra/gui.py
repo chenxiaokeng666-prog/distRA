@@ -121,15 +121,24 @@ GUI_HTML = """<!DOCTYPE html>
         </div>
       </div>
 
-      <div id="twin3d-view" style="display:none;height:100%;min-height:460px;position:relative;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div id="twin3d-view" style="display:none;height:100%;min-height:480px;position:relative;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="color:var(--accent);font-size:15px;">3D Dijital İkiz (Three.js)</strong>
-            <span class="hint" style="margin-left:8px;">Sürükle: döndür &bull; Tekerlek: yakınlaş &bull; Binaya/Odaya tıkla: masasına git</span>
+            <strong style="color:var(--accent);font-size:15px;">3D Dijital İkiz (FPS / TPS / VR)</strong>
+            <span class="hint" style="margin-left:8px;">WASD: yürü &bull; V: FPS/TPS &bull; Sürükle/Çift-tık: bak &bull; Tıkla/E: odaya gir</span>
           </div>
-          <span id="twin3d-status" class="hint"></span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="crumb" id="cam-tps-btn" style="border-color:var(--accent);color:var(--accent);">TPS (3. Şahıs)</button>
+            <button class="crumb" id="cam-fps-btn">FPS (1. Şahıs)</button>
+            <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
+            <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
+          </div>
         </div>
-        <div id="twin3d-canvas" style="width:100%;height:460px;border-radius:12px;border:1px solid var(--border);background:#070b12;overflow:hidden;"></div>
+        <div style="position:relative;width:100%;height:460px;border-radius:12px;border:1px solid var(--border);background:#070b12;overflow:hidden;">
+          <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
+          <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;pointer-events:none;color:var(--accent);font-weight:700;text-align:center;line-height:14px;text-shadow:0 0 6px #000;">+</div>
+          <div id="twin3d-hud" style="position:absolute;left:12px;bottom:10px;padding:6px 10px;border-radius:8px;background:rgba(7,11,18,0.78);border:1px solid var(--border);font-size:12px;color:var(--text);pointer-events:none;">Mod: TPS</div>
+        </div>
       </div>
 
       <div id="staff-view" style="display:none;">
@@ -556,10 +565,16 @@ GUI_HTML = """<!DOCTYPE html>
     document.getElementById("tab-3d-btn").onclick = () => switchTab("3d");
     document.getElementById("tab-staff-btn").onclick = () => switchTab("staff");
 
-    let twinAnim = null;
+    let twinCleanup = null;
     async function render3DTwin() {
       const container = document.getElementById("twin3d-canvas");
       const statusEl = document.getElementById("twin3d-status");
+      const hudEl = document.getElementById("twin3d-hud");
+      const crosshairEl = document.getElementById("twin3d-crosshair");
+      const btnTps = document.getElementById("cam-tps-btn");
+      const btnFps = document.getElementById("cam-fps-btn");
+      const btnVr = document.getElementById("btn-vr-mode");
+
       statusEl.textContent = "3D sahne yükleniyor...";
       if (!window.THREE) {
         try {
@@ -574,7 +589,7 @@ GUI_HTML = """<!DOCTYPE html>
           return;
         }
       }
-      if (twinAnim) cancelAnimationFrame(twinAnim);
+      if (twinCleanup) { twinCleanup(); twinCleanup = null; }
       container.innerHTML = "";
       const data = await api("/api/gui/state");
       const map = data.world_map || [];
@@ -584,113 +599,335 @@ GUI_HTML = """<!DOCTYPE html>
       const h = container.clientHeight || 460;
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x070b12);
-      const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 200);
-      let theta = 0.7, phi = 0.9, radius = 16;
+      scene.fog = new THREE.FogExp2(0x070b12, 0.018);
+
+      const camera = new THREE.PerspectiveCamera(62, w / h, 0.08, 200);
+      const playerRig = new THREE.Group();
+      playerRig.position.set(0, 0, 10);
+      playerRig.add(camera);
+      scene.add(playerRig);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(w, h);
+      renderer.xr.enabled = true;
       container.appendChild(renderer.domElement);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-      const dir = new THREE.DirectionalLight(0x5eead4, 1.1);
-      dir.position.set(10, 18, 10);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+      const dir = new THREE.DirectionalLight(0x5eead4, 1.15);
+      dir.position.set(14, 22, 12);
       scene.add(dir);
 
       // Arazi (Land) platform
-      const landGeo = new THREE.BoxGeometry(16, 0.4, 12);
-      const landMat = new THREE.MeshStandardMaterial({ color: 0x132238 });
+      const landGeo = new THREE.BoxGeometry(32, 0.4, 26);
+      const landMat = new THREE.MeshStandardMaterial({ color: 0x111c2e, roughness: 0.9 });
       const land = new THREE.Mesh(landGeo, landMat);
       land.position.y = -0.2;
       scene.add(land);
-      scene.add(new THREE.GridHelper(16, 16, 0x25334a, 0x182233));
+      scene.add(new THREE.GridHelper(32, 32, 0x25334a, 0x182233));
+
+      function makeLabelSprite(text, color) {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "rgba(7,11,18,0.82)";
+        ctx.fillRect(4, 8, 248, 48);
+        ctx.strokeStyle = color || "#5eead4";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(4, 8, 248, 48);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text.slice(0, 20), 128, 32);
+        const tex = new THREE.CanvasTexture(c);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+        sp.scale.set(2.8, 0.7, 1);
+        return sp;
+      }
 
       const clickTargets = [];
       map.forEach((b, bi) => {
-        const bx = (bi - (map.length - 1) / 2) * 6;
+        const bx = (bi - (map.length - 1) / 2) * 7.8;
         const isSaray = b.node_type === "saray";
         const floors = b.floors || [];
+        const bLabel = makeLabelSprite(b.name, isSaray ? "#fbbf24" : "#60a5fa");
+        bLabel.position.set(bx, floors.length * 2.4 + 2.4, 0);
+        scene.add(bLabel);
+
         floors.forEach((fl, fi) => {
-          const fy = fi * 2.1 + 1.0;
-          const bGeo = new THREE.BoxGeometry(4.2, 1.7, 3.6);
-          const bMat = new THREE.MeshStandardMaterial({
-            color: isSaray ? 0xb45309 : 0x1d4ed8,
+          const fy = fi * 2.4;
+          // Open floor slab + corner pillars so player can walk inside
+          const slab = new THREE.Mesh(
+            new THREE.BoxGeometry(5.8, 0.16, 4.6),
+            new THREE.MeshStandardMaterial({ color: isSaray ? 0x451a03 : 0x0f2547 })
+          );
+          slab.position.set(bx, fy + 0.08, 0);
+          scene.add(slab);
+
+          const pillarGeo = new THREE.BoxGeometry(0.22, 2.3, 0.22);
+          const pillarMat = new THREE.MeshStandardMaterial({
+            color: isSaray ? 0xd97706 : 0x3b82f6,
             transparent: true,
-            opacity: 0.35
+            opacity: 0.7
           });
-          const bMesh = new THREE.Mesh(bGeo, bMat);
-          bMesh.position.set(bx, fy, 0);
-          scene.add(bMesh);
+          [[-2.7, -2.1], [2.7, -2.1], [-2.7, 2.1], [2.7, 2.1]].forEach(([pxOff, pzOff]) => {
+            const pMesh = new THREE.Mesh(pillarGeo, pillarMat);
+            pMesh.position.set(bx + pxOff, fy + 1.2, pzOff);
+            scene.add(pMesh);
+          });
 
           const rooms = fl.rooms || [];
           rooms.forEach((rm, ri) => {
-            const rx = bx + (ri - (rooms.length - 1) / 2) * 1.25;
-            const rGeo = new THREE.BoxGeometry(0.95, 0.95, 1.8);
-            const rMat = new THREE.MeshStandardMaterial({
-              color: 0x5eead4,
-              emissive: 0x0d9488,
-              emissiveIntensity: 0.35
-            });
-            const rMesh = new THREE.Mesh(rGeo, rMat);
-            rMesh.position.set(rx, fy - 0.1, 0);
-            rMesh.userData = { targetId: rm.main_masa_id || rm.id, label: rm.name };
+            const rx = bx + (ri - (rooms.length - 1) / 2) * 1.65;
+            const rMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(1.15, 0.75, 1.5),
+              new THREE.MeshStandardMaterial({
+                color: 0x5eead4,
+                emissive: 0x0d9488,
+                emissiveIntensity: 0.4
+              })
+            );
+            rMesh.position.set(rx, fy + 0.55, 0);
+            rMesh.userData = { targetId: rm.main_masa_id || rm.id, label: `${b.name} / ${rm.name}` };
             scene.add(rMesh);
             clickTargets.push(rMesh);
+
+            const rLabel = makeLabelSprite(rm.name, "#5eead4");
+            rLabel.scale.set(1.8, 0.45, 1);
+            rLabel.position.set(rx, fy + 1.45, 0);
+            scene.add(rLabel);
           });
         });
 
         if (isSaray) {
           const dome = new THREE.Mesh(
-            new THREE.ConeGeometry(1.8, 1.4, 8),
+            new THREE.ConeGeometry(2.2, 1.5, 8),
             new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
           );
-          dome.position.set(bx, floors.length * 2.1 + 0.8, 0);
+          dome.position.set(bx, floors.length * 2.4 + 0.85, 0);
           scene.add(dome);
         }
       });
 
-      // Orbit drag + zoom + click
+      // Third-person player avatar
+      const avatarGroup = new THREE.Group();
+      const bodyMesh = new THREE.Mesh(
+        new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.28, 0.75, 4, 8) : new THREE.BoxGeometry(0.55, 1.1, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.3 })
+      );
+      bodyMesh.position.y = 0.78;
+      const headMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
+      );
+      headMesh.position.y = 1.58;
+      const visorMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.12, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x5eead4, emissiveIntensity: 0.6 })
+      );
+      visorMesh.position.set(0, 1.6, -0.18);
+      avatarGroup.add(bodyMesh, headMesh, visorMesh);
+      playerRig.add(avatarGroup);
+
+      // Camera & Movement State
+      let camMode = "tps"; // "tps" | "fps"
+      let yaw = 0, pitch = -0.18, tpsDist = 5.4;
+      const keys = {};
       let dragging = false, moved = false, px = 0, py = 0;
+      let hoveredTarget = null;
       const dom = renderer.domElement;
-      dom.addEventListener("mousedown", (e) => { dragging = true; moved = false; px = e.clientX; py = e.clientY; });
-      window.addEventListener("mouseup", () => { dragging = false; });
-      dom.addEventListener("mousemove", (e) => {
+
+      function setCamMode(mode) {
+        camMode = mode;
+        const isFps = mode === "fps";
+        avatarGroup.visible = !isFps;
+        crosshairEl.style.display = isFps ? "block" : "none";
+        btnTps.style.borderColor = !isFps ? "var(--accent)" : "var(--border)";
+        btnTps.style.color = !isFps ? "var(--accent)" : "var(--text)";
+        btnFps.style.borderColor = isFps ? "var(--accent)" : "var(--border)";
+        btnFps.style.color = isFps ? "var(--accent)" : "var(--text)";
+        if (isFps && pitch < -0.6) pitch = -0.05;
+      }
+      setCamMode("tps");
+
+      btnTps.onclick = () => setCamMode("tps");
+      btnFps.onclick = () => setCamMode("fps");
+
+      // WebXR VR Headset toggle
+      let activeXRSession = null;
+      btnVr.onclick = async () => {
+        if (activeXRSession) {
+          await activeXRSession.end();
+          return;
+        }
+        if (!navigator.xr) {
+          statusEl.textContent = "WebXR bu tarayıcıda yok (HTTPS/localhost veya XR destekli tarayıcı gerekir).";
+          return;
+        }
+        try {
+          const supported = await navigator.xr.isSessionSupported("immersive-vr");
+          if (!supported) {
+            statusEl.textContent = "VR başlık (immersive-vr) algılanmadı; FPS/TPS modu aktif.";
+            return;
+          }
+          const session = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] });
+          activeXRSession = session;
+          avatarGroup.visible = false;
+          btnVr.textContent = "VR'dan Çık";
+          session.addEventListener("end", () => {
+            activeXRSession = null;
+            btnVr.textContent = "VR Başlık (WebXR)";
+            setCamMode(camMode);
+          });
+          await renderer.xr.setSession(session);
+        } catch (err) {
+          statusEl.textContent = "VR oturumu açılamadı: " + (err && err.message ? err.message : err);
+        }
+      };
+
+      function openTarget(target) {
+        if (!target) return;
+        if (document.pointerLockElement === dom) document.exitPointerLock();
+        switchTab("spaces");
+        load(target.userData.targetId);
+      }
+
+      const onKeyDown = (e) => {
+        if (document.getElementById("twin3d-view").style.display === "none") return;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === "v") setCamMode(camMode === "tps" ? "fps" : "tps");
+        if (k === "e" && hoveredTarget) openTarget(hoveredTarget);
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+      };
+      const onKeyUp = (e) => { keys[e.key.toLowerCase()] = false; };
+      const onMouseDown = (e) => { dragging = true; moved = false; px = e.clientX; py = e.clientY; };
+      const onMouseUp = () => { dragging = false; };
+      const onMouseMove = (e) => {
+        if (document.pointerLockElement === dom) {
+          yaw -= e.movementX * 0.003;
+          pitch = Math.max(-1.2, Math.min(1.0, pitch - e.movementY * 0.003));
+          return;
+        }
         if (!dragging) return;
         moved = true;
-        theta -= (e.clientX - px) * 0.008;
-        phi = Math.max(0.3, Math.min(1.4, phi - (e.clientY - py) * 0.008));
+        yaw -= (e.clientX - px) * 0.006;
+        pitch = Math.max(-1.2, Math.min(1.0, pitch - (e.clientY - py) * 0.006));
         px = e.clientX; py = e.clientY;
-      });
-      dom.addEventListener("wheel", (e) => {
+      };
+      const onDblClick = () => {
+        if (dom.requestPointerLock) dom.requestPointerLock();
+      };
+      const onWheel = (e) => {
         e.preventDefault();
-        radius = Math.max(7, Math.min(28, radius + e.deltaY * 0.01));
-      }, { passive: false });
-      dom.addEventListener("click", (e) => {
+        if (camMode === "tps") {
+          tpsDist = Math.max(2.4, Math.min(14, tpsDist + e.deltaY * 0.006));
+        }
+      };
+      const onClick = (e) => {
         if (moved) return;
         const rect = dom.getBoundingClientRect();
-        const mouse = new THREE.Vector2(
-          ((e.clientX - rect.left) / rect.width) * 2 - 1,
-          -((e.clientY - rect.top) / rect.height) * 2 + 1
-        );
+        const mouse = document.pointerLockElement === dom
+          ? new THREE.Vector2(0, 0)
+          : new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
         const raycaster = new THREE.Raycaster();
         raycaster.setFromCamera(mouse, camera);
         const hits = raycaster.intersectObjects(clickTargets);
-        if (hits.length) {
-          switchTab("spaces");
-          load(hits[0].object.userData.targetId);
-        }
-      });
+        if (hits.length) openTarget(hits[0].object);
+      };
 
-      function animate() {
-        camera.position.set(
-          radius * Math.sin(phi) * Math.cos(theta),
-          radius * Math.cos(phi),
-          radius * Math.sin(phi) * Math.sin(theta)
-        );
-        camera.lookAt(0, 1.5, 0);
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+      dom.addEventListener("mousedown", onMouseDown);
+      window.addEventListener("mouseup", onMouseUp);
+      window.addEventListener("mousemove", onMouseMove);
+      dom.addEventListener("dblclick", onDblClick);
+      dom.addEventListener("wheel", onWheel, { passive: false });
+      dom.addEventListener("click", onClick);
+
+      const rayHUD = new THREE.Raycaster();
+      let lastTime = performance.now();
+
+      function animate(now) {
+        const dt = Math.min(0.05, ((now || performance.now()) - lastTime) / 1000);
+        lastTime = now || performance.now();
+
+        const speed = (keys["shift"] ? 8.5 : 4.5) * dt;
+        const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+
+        let mx = 0, mz = 0, my = 0;
+        if (keys["w"] || keys["arrowup"]) { mx += fwdX; mz += fwdZ; }
+        if (keys["s"] || keys["arrowdown"]) { mx -= fwdX; mz -= fwdZ; }
+        if (keys["a"] || keys["arrowleft"]) { mx -= rightX; mz -= rightZ; }
+        if (keys["d"] || keys["arrowright"]) { mx += rightX; mz += rightZ; }
+        if (keys[" "] || keys["q"]) my += 1;
+        if (keys["c"]) my -= 1;
+
+        // WebXR thumbstick locomotion when headset is active
+        if (renderer.xr.isPresenting && activeXRSession) {
+          for (const src of activeXRSession.inputSources) {
+            if (src.gamepad && src.gamepad.axes && src.gamepad.axes.length >= 4) {
+              const ax = src.gamepad.axes[2] || 0;
+              const ay = src.gamepad.axes[3] || 0;
+              if (Math.abs(ax) > 0.15) { mx += rightX * ax; mz += rightZ * ax; }
+              if (Math.abs(ay) > 0.15) { mx -= fwdX * ay; mz -= fwdZ * ay; }
+            }
+          }
+        }
+
+        const len = Math.hypot(mx, mz);
+        if (len > 0.001) {
+          playerRig.position.x = Math.max(-15, Math.min(15, playerRig.position.x + (mx / len) * speed));
+          playerRig.position.z = Math.max(-12, Math.min(12, playerRig.position.z + (mz / len) * speed));
+        }
+        if (my !== 0) {
+          playerRig.position.y = Math.max(0, Math.min(10, playerRig.position.y + my * speed));
+        }
+
+        avatarGroup.rotation.y = yaw;
+
+        if (!renderer.xr.isPresenting) {
+          if (camMode === "fps") {
+            camera.position.set(0, 1.65, 0);
+            camera.rotation.order = "YXZ";
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+          } else {
+            const camY = 1.6 - Math.sin(pitch) * tpsDist * 0.75;
+            const horiz = Math.cos(pitch * 0.6) * tpsDist;
+            camera.position.set(Math.sin(yaw) * horiz, Math.max(0.8, camY), Math.cos(yaw) * horiz);
+            camera.lookAt(
+              playerRig.position.x,
+              playerRig.position.y + 1.35,
+              playerRig.position.z
+            );
+          }
+        }
+
+        // Center raycast for interactive room prompt
+        rayHUD.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const hits = rayHUD.intersectObjects(clickTargets);
+        hoveredTarget = hits.length && hits[0].distance < 12 ? hits[0].object : null;
+        const posStr = `X:${playerRig.position.x.toFixed(1)} Y:${playerRig.position.y.toFixed(1)} Z:${playerRig.position.z.toFixed(1)}`;
+        const modeLabel = renderer.xr.isPresenting ? "VR" : camMode.toUpperCase();
+        hudEl.textContent = hoveredTarget
+          ? `Mod: ${modeLabel} | ${posStr} | Hedef: ${hoveredTarget.userData.label} [Tıkla / E]`
+          : `Mod: ${modeLabel} | ${posStr}`;
+
         renderer.render(scene, camera);
-        twinAnim = requestAnimationFrame(animate);
       }
-      animate();
+
+      renderer.setAnimationLoop(animate);
+      twinCleanup = () => {
+        renderer.setAnimationLoop(null);
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        window.removeEventListener("mouseup", onMouseUp);
+        window.removeEventListener("mousemove", onMouseMove);
+        renderer.dispose();
+      };
     }
 
     async function loadStaffView() {
