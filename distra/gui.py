@@ -199,7 +199,7 @@ GUI_HTML = """<!DOCTYPE html>
 
           <!-- Stardew Valley-style Fishing Mini-Game Bar -->
           <div id="twin3d-fish-game" style="display:none;position:absolute;right:68px;top:50%;transform:translateY(-50%);background:rgba(12,18,30,0.92);border:2px solid #38bdf8;border-radius:12px;padding:10px;z-index:14;box-shadow:0 16px 40px rgba(0,0,0,0.7);">
-            <div style="font-size:11px;color:#bae6fd;text-align:center;margin-bottom:6px;font-weight:700;">[Space / Tıkla] Tut!</div>
+            <div style="font-size:11px;color:#bae6fd;text-align:center;margin-bottom:6px;font-weight:700;">[R veya Basılı Tut] Çek!</div>
             <div style="display:flex;gap:8px;align-items:flex-end;height:220px;">
               <div id="fg-track" style="position:relative;width:28px;height:220px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;">
                 <div id="fg-bar" style="position:absolute;left:2px;width:22px;height:56px;background:rgba(74,222,128,0.65);border:1px solid #4ade80;border-radius:4px;"></div>
@@ -971,17 +971,22 @@ GUI_HTML = """<!DOCTYPE html>
         fishList.push(fg);
       }
 
-      // Visible 3D Fishing Rod attached to FPS Camera + Live Fishing Line + Stardew Mini-Game
+      // Visible 3D Fishing Rod pointing forward-upward + Reel + Live Fishing Line
       const rodGroup = new THREE.Group();
-      const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x3b2314 }));
-      handleMesh.rotation.x = Math.PI / 2.6;
-      const poleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 1.45, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-      poleMesh.rotation.x = Math.PI / 2.6;
-      poleMesh.position.set(0, 0.25, -0.68);
+      const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.34, 10), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }));
+      handleMesh.position.y = 0.17;
+      const reelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 }));
+      reelMesh.rotation.z = Math.PI / 2;
+      reelMesh.position.set(0, 0.30, -0.04);
+      const poleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.018, 1.35, 10), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 }));
+      poleMesh.position.y = 0.98;
+      const tipRing = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.6 }));
+      tipRing.position.y = 1.66;
       const rodTip = new THREE.Object3D();
-      rodTip.position.set(0, 0.48, -1.32);
-      rodGroup.add(handleMesh, poleMesh, rodTip);
-      rodGroup.position.set(0.38, -0.28, -0.35);
+      rodTip.position.set(0, 1.66, 0);
+      rodGroup.add(handleMesh, reelMesh, poleMesh, tipRing, rodTip);
+      rodGroup.position.set(0.38, -0.34, -0.45);
+      rodGroup.rotation.set(-Math.PI / 3.2, 0.12, 0);
       rodGroup.visible = false;
       camera.add(rodGroup);
 
@@ -2180,12 +2185,12 @@ GUI_HTML = """<!DOCTYPE html>
             currentFishSpec = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
             fgBarY = 30; fgBarVel = 0; fgFishY = 90; fgFishTarget = 120; fgFishTimer = 0.6; fgProg = 35;
             fishGameBox.style.display = "block";
-            fishHud.textContent = "🔥 BALIK VURDU! [Space / Tıkla] ile yeşil barda tut!";
+            fishHud.textContent = "🔥 BALIK VURDU! [R veya Basılı Tut] ile yeşil barda tut!";
           }
         } else if (fishState === "reel") {
           bobber.position.y = 0.03 + Math.sin(now * 0.035) * 0.12;
-          // Green catch bar physics (hold Space or Mouse button to rise)
-          if (keys[" "] || dragging) fgBarVel += 640 * dt;
+          // Green catch bar physics (hold R or Mouse button to rise; Space stays dedicated to jump)
+          if (keys["r"] || dragging) fgBarVel += 640 * dt;
           else fgBarVel -= 480 * dt;
           fgBarVel = Math.max(-280, Math.min(280, fgBarVel));
           fgBarY += fgBarVel * dt;
