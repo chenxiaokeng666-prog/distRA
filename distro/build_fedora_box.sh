@@ -1,31 +1,52 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build a GNOME Boxes (Fedora Kutular) compatible QCOW2 disk image + launch helper
+# Build a self-contained bootable ISO (distra-os.iso) + QCOW2 for GNOME Boxes (Fedora Kutular)
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${ROOT_DIR}/distro/out"
 mkdir -p "${OUT_DIR}"
 
+bash "${ROOT_DIR}/distro/build_image.sh"
+
 if [ ! -f "${OUT_DIR}/arazi.img" ]; then
-  echo "Building base distro/out/arazi.img first..."
-  bash "${ROOT_DIR}/distro/build_image.sh"
+  qemu-img create -f raw "${OUT_DIR}/arazi.img" 128M >/dev/null
+  mkfs.ext4 -q -F -L DISTRA_ARAZI "${OUT_DIR}/arazi.img"
 fi
 
 if command -v qemu-img >/dev/null 2>&1; then
   qemu-img convert -f raw -O qcow2 "${OUT_DIR}/arazi.img" "${OUT_DIR}/distra-fedora-box.qcow2"
-  echo "Created GNOME Boxes QCOW2 image: ${OUT_DIR}/distra-fedora-box.qcow2"
-else
-  echo "qemu-img not found; install qemu-img to convert arazi.img to qcow2."
 fi
 
-cat <<'EOF'
-=== Fedora'da Çalıştırma (GNOME Kutular / Boxes & Podman) ===
-1) Konteyner (Podman / Distrobox):
-   podman build -t distra-os -f distro/Containerfile .
-   podman run -d --name distra -p 8484:8484 distra-os
-   Tarayıcı: http://127.0.0.1:8484
+echo "[Boxes ISO] Building bootable GRUB2 ISO (distro/out/distra-os.iso)..."
+CID=$(podman create --rm=false docker.io/library/debian:bookworm-slim sleep 3600)
+cleanup_iso() {
+  podman rm -f "${CID}" >/dev/null 2>&1 || true
+}
+trap cleanup_iso EXIT
 
-2) Sanal Makine (QEMU/KVM & GNOME Kutular):
-   ./distro/run_qemu.sh
-   veya GNOME Kutular'da 'distro/out/distra-fedora-box.qcow2' diskini içe aktarın.
-EOF
+podman start "${CID}" >/dev/null
+podman exec "${CID}" bash -c '
+  set -euo pipefail
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends grub-pc-bin xorriso mtools
+  mkdir -p /iso/boot/grub
+'
+podman cp "${OUT_DIR}/vmlinuz" "${CID}:/iso/boot/vmlinuz"
+podman cp "${OUT_DIR}/initramfs.cpio.gz" "${CID}:/iso/boot/initramfs.cpio.gz"
+podman exec "${CID}" bash -c '
+  set -euo pipefail
+  cat <<GRUB > /iso/boot/grub/grub.cfg
+set timeout=1
+set default=0
+menuentry "distRA Spatial OS (Live + GUI 8484)" {
+    linux /boot/vmlinuz console=tty0 console=ttyS0 root=/dev/ram0 rdinit=/init quiet
+    initrd /boot/initramfs.cpio.gz
+}
+GRUB
+  grub-mkrescue -o /tmp/distra-os.iso /iso 2>/dev/null
+'
+podman cp "${CID}:/tmp/distra-os.iso" "${OUT_DIR}/distra-os.iso"
+
+echo "=== GNOME Boxes / Fedora Kutular Hazır ==="
+ls -lh "${OUT_DIR}/distra-os.iso" "${OUT_DIR}/distra-fedora-box.qcow2"

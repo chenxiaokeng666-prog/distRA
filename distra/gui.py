@@ -757,61 +757,142 @@ GUI_HTML = """<!DOCTYPE html>
       renderer.xr.enabled = true;
       container.appendChild(renderer.domElement);
 
-      // Sky Dome, Sun & Natural Daylight
-      const hemi = new THREE.HemisphereLight(0xdaf0ff, 0x3b6e28, 0.95);
+      // Procedural Canvas Textures (Duke Nukem 3D / GTA 3 crisp pixel-art/architectural feel)
+      function makeTex(size, drawFn, repX, repY) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        drawFn(c.getContext("2d"), size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        if (repX && repY) tex.repeat.set(repX, repY);
+        return tex;
+      }
+      const grassTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#2d6a31";
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 420; i++) {
+          ctx.fillStyle = i % 3 === 0 ? "#3c8c3f" : (i % 3 === 1 ? "#245526" : "#4ea64b");
+          ctx.fillRect((i * 37) % s, (i * 53) % s, 3, 6);
+        }
+        for (let i = 0; i < 14; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#f8fafc";
+          ctx.fillRect((i * 71) % s, (i * 29) % s, 3, 3);
+        }
+      }, 48, 48);
+      const roadTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = "#475569";
+        for (let y = 0; y < s; y += 16) {
+          for (let x = (y % 32 === 0 ? 0 : 8); x < s; x += 24) {
+            ctx.fillRect(x + 1, y + 1, 20, 12);
+          }
+        }
+      }, 12, 12);
+      const brickTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = "#94a3b8";
+        for (let y = 0; y < s; y += 16) {
+          ctx.fillRect(0, y, s, 2);
+          const off = (y / 16) % 2 === 0 ? 0 : 16;
+          for (let x = off; x < s; x += 32) ctx.fillRect(x, y, 2, 16);
+        }
+      }, 3, 2);
+      const sarayTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#e7d3b0";
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = "#cbb084";
+        for (let y = 0; y < s; y += 24) ctx.fillRect(0, y, s, 2);
+        for (let x = 0; x < s; x += 32) ctx.fillRect(x, 0, 2, s);
+      }, 4, 2);
+      const woodTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#7c5338";
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = "#5c3a21";
+        for (let y = 0; y < s; y += 16) ctx.fillRect(0, y, s, 2);
+        for (let i = 0; i < 40; i++) ctx.fillRect((i * 43) % s, (i * 19) % s, 14, 1);
+      }, 4, 4);
+      const waterTex = makeTex(128, (ctx, s) => {
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = "#38bdf8";
+        for (let i = 0; i < 45; i++) ctx.fillRect((i * 29) % s, (i * 17) % s, 18, 3);
+        ctx.fillStyle = "#bae6fd";
+        for (let i = 0; i < 18; i++) ctx.fillRect((i * 53) % s, (i * 41) % s, 10, 2);
+      }, 24, 3);
+
+      // Sky Dome, Sun, Drifting Clouds & Natural Daylight
+      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x3b6e28, 0.95);
       scene.add(hemi);
-      const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.15);
-      sunLight.position.set(35, 55, 28);
+      const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.2);
+      sunLight.position.set(40, 62, 30);
       scene.add(sunLight);
       const sunMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(4.5, 16, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfff3b0 })
+        new THREE.SphereGeometry(5.2, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
       );
-      sunMesh.position.set(55, 78, -65);
+      sunMesh.position.set(60, 82, -75);
       scene.add(sunMesh);
 
-      // Green Earth / Grass Ground + Stone Plaza & Walkways
+      const clouds = [];
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+      for (let ci = 0; ci < 14; ci++) {
+        const cg = new THREE.Group();
+        [[0, 0, 0, 2.4], [2.1, -0.3, 0.4, 1.8], [-2.0, -0.4, -0.3, 1.7], [0.8, 0.5, -0.5, 1.6]].forEach(([cx, cy, cz, cr]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 8, 8), cloudMat);
+          puff.position.set(cx, cy, cz);
+          cg.add(puff);
+        });
+        cg.position.set((ci - 7) * 18, 34 + (ci % 4) * 4, -55 + (ci % 5) * 24);
+        cg.userData = { speed: 0.55 + (ci % 3) * 0.25 };
+        scene.add(cg);
+        clouds.push(cg);
+      }
+
+      // Grass Ground + River (Dere) + Stone Bridge + Stone Plaza
       const grass = new THREE.Mesh(
-        new THREE.PlaneGeometry(200, 200),
-        new THREE.MeshStandardMaterial({ color: 0x356e35, roughness: 0.95 })
+        new THREE.PlaneGeometry(240, 240),
+        new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 })
       );
       grass.rotation.x = -Math.PI / 2;
       grass.position.y = 0;
       scene.add(grass);
 
-      const plaza = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.max(24, map.length * 16), 0.06, 22),
-        new THREE.MeshStandardMaterial({ color: 0x526075, roughness: 0.85 })
+      // Shimmering River (Dere) flowing at Z = -15
+      const river = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 6.5),
+        new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.2, metalness: 0.15 })
       );
-      plaza.position.set(0, 0.03, 5);
+      river.rotation.x = -Math.PI / 2;
+      river.position.set(0, 0.02, -15);
+      scene.add(river);
+      // Wooden/Stone Bridge over the River at X = 0
+      const bridgeDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(6.2, 0.28, 8.2),
+        new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 })
+      );
+      bridgeDeck.position.set(0, 0.18, -15);
+      scene.add(bridgeDeck);
+      [-2.9, 2.9].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 8.2), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+        rail.position.set(rx, 0.65, -15);
+        scene.add(rail);
+      });
+
+      const plaza = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(26, map.length * 14), 0.06, 20),
+        new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 })
+      );
+      plaza.position.set(0, 0.03, 4);
       scene.add(plaza);
 
-      // Procedural Campus Trees
-      function addTree(tx, tz, scale) {
-        const tg = new THREE.Group();
-        const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, 2.2 * scale, 7),
-          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
-        );
-        trunk.position.y = 1.1 * scale;
-        const crown1 = new THREE.Mesh(
-          new THREE.ConeGeometry(1.35 * scale, 2.6 * scale, 8),
-          new THREE.MeshStandardMaterial({ color: 0x225c2b, roughness: 0.85 })
-        );
-        crown1.position.y = 2.8 * scale;
-        const crown2 = new THREE.Mesh(
-          new THREE.ConeGeometry(1.0 * scale, 2.0 * scale, 8),
-          new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85 })
-        );
-        crown2.position.y = 4.0 * scale;
-        tg.add(trunk, crown1, crown2);
-        tg.position.set(tx, 0, tz);
-        scene.add(tg);
-      }
-      for (let i = 0; i < 28; i++) {
-        const ang = (i / 28) * Math.PI * 2;
-        const dist = 26 + (i % 4) * 7;
-        addTree(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.85 + (i % 3) * 0.28);
+      // Track building footprints & colliders so trees NEVER spawn inside buildings or roads
+      const bFootprints = [];
+      const colliders = [];
+      function addCollider(minX, maxX, minZ, maxZ, yMin, yMax) {
+        colliders.push({ minX, maxX, minZ, maxZ, yMin: yMin ?? 0, yMax: yMax ?? 4 });
       }
 
       function makeLabelSprite(text, color) {
@@ -888,34 +969,84 @@ GUI_HTML = """<!DOCTYPE html>
         return body;
       }
 
+      // Articulated Humanoid Builder (real head, torso, arms, legs, shoes)
+      function makeHumanoid(opts) {
+        const g = new THREE.Group();
+        const skin = new THREE.MeshStandardMaterial({ color: opts.skin || 0xf1c27d, roughness: 0.7 });
+        const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt || 0x2563eb, roughness: 0.7 });
+        const pants = new THREE.MeshStandardMaterial({ color: opts.pants || 0x1e293b, roughness: 0.8 });
+        const shoe = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+        const hair = new THREE.MeshStandardMaterial({ color: opts.hair || 0x291d14 });
+
+        const legL = new THREE.Group();
+        const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), pants);
+        lMesh.position.y = -0.36;
+        const sL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.26), shoe);
+        sL.position.set(0, -0.72, -0.04);
+        legL.add(lMesh, sL);
+        legL.position.set(-0.12, 0.78, 0);
+
+        const legR = new THREE.Group();
+        const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), pants);
+        rMesh.position.y = -0.36;
+        const sR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.26), shoe);
+        sR.position.set(0, -0.72, -0.04);
+        legR.add(rMesh, sR);
+        legR.position.set(0.12, 0.78, 0);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.24), shirt);
+        torso.position.y = 1.08;
+
+        const armL = new THREE.Group();
+        const aL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.54, 0.14), shirt);
+        aL.position.y = -0.24;
+        const hL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.12), skin);
+        hL.position.y = -0.52;
+        armL.add(aL, hL);
+        armL.position.set(-0.31, 1.32, 0);
+
+        const armR = new THREE.Group();
+        const aR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.54, 0.14), shirt);
+        aR.position.y = -0.24;
+        const hR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.12), skin);
+        hR.position.y = -0.52;
+        armR.add(aR, hR);
+        armR.position.set(0.31, 1.32, 0);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), skin);
+        head.position.y = 1.56;
+        const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.1, 0.30), hair);
+        hairTop.position.y = 1.71;
+        const eyeMat = new THREE.MeshBasicMaterial({ color: opts.isAgent ? 0x5eead4 : 0x0f172a });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), eyeMat);
+        eyeL.position.set(-0.07, 1.58, -0.145);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), eyeMat);
+        eyeR.position.set(0.07, 1.58, -0.145);
+
+        g.add(legL, legR, torso, armL, armR, head, hairTop, eyeL, eyeR);
+        g.userData.limbs = { legL, legR, armL, armR, torso };
+        return g;
+      }
+
       const agentAvatars = [];
-      function addAgentPerson(ax, ay, az, agentName, targetId) {
-        const ag = new THREE.Group();
-        const suit = new THREE.Mesh(
-          new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.24, 0.65, 4, 8) : new THREE.BoxGeometry(0.5, 1.0, 0.32),
-          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.35 })
-        );
-        suit.position.y = 0.72;
-        const head = new THREE.Mesh(
-          new THREE.SphereGeometry(0.21, 12, 12),
-          new THREE.MeshStandardMaterial({ color: 0xfde68a })
-        );
-        head.position.y = 1.45;
-        const visor = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.1, 0.12),
-          new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x5eead4, emissiveIntensity: 0.8 })
-        );
-        visor.position.set(0, 1.47, -0.16);
-        suit.userData = { kind: "agent", targetId, label: `AI Personel: ${agentName}` };
-        const lbl = makeLabelSprite(agentName, "#10b981");
-        lbl.scale.set(1.9, 0.44, 1);
-        lbl.position.y = 2.05;
-        ag.add(suit, head, visor, lbl);
+      function addAgentPerson(ax, ay, az, agentName, targetId, roomBounds) {
+        const ag = makeHumanoid({ shirt: 0x059669, pants: 0x1e293b, hair: 0x0f172a, isAgent: true });
+        ag.userData.limbs.torso.userData = { kind: "agent", targetId, label: `AI Personel: ${agentName}` };
+        const lbl = makeLabelSprite(`${agentName} (Aktif)`, "#10b981");
+        lbl.scale.set(2.1, 0.48, 1);
+        lbl.position.y = 2.15;
+        ag.add(lbl);
         ag.position.set(ax, ay, az);
-        ag.userData = { baseY: ay, phase: Math.random() * 6.28 };
+        ag.userData.patrol = {
+          baseX: ax, baseY: ay, baseZ: az,
+          minX: roomBounds.minX + 0.6, maxX: roomBounds.maxX - 0.6,
+          minZ: roomBounds.minZ + 0.6, maxZ: roomBounds.maxZ - 0.6,
+          targetX: ax, targetZ: az,
+          timer: Math.random() * 3
+        };
         scene.add(ag);
         agentAvatars.push(ag);
-        return suit;
+        return ag.userData.limbs.torso;
       }
 
       function addDecorMesh(rx, ry, rz, dec) {
@@ -963,19 +1094,20 @@ GUI_HTML = """<!DOCTYPE html>
         const li = b.land_index || 0;
         const localIdx = landCounters[li] || 0;
         landCounters[li] = localIdx + 1;
-        const bx = (localIdx - 0.5) * 16.5;
-        const bz = -li * 30;
+        const bx = (localIdx - 0.5) * 18.0;
+        const bz = li === 0 ? 0 : (-18 - li * 26);
         const isSaray = b.node_type === "saray";
         const floors = b.floors || [];
         const wallColor = isSaray ? 0xd97706 : 0x3b82f6;
-        const wallMat = new THREE.MeshStandardMaterial({ color: isSaray ? 0xe7d3b0 : 0xcbd5e1, roughness: 0.85 });
+        const wallMat = new THREE.MeshStandardMaterial({ map: isSaray ? sarayTex : brickTex, roughness: 0.85 });
+        const woodFloorMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35 });
 
         if (localIdx === 0 && li > 0) {
-          const road = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.06, 30), new THREE.MeshStandardMaterial({ color: 0x526075 }));
-          road.position.set(0, 0.03, bz + 15);
+          const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.06, 36), new THREE.MeshStandardMaterial({ map: roadTex }));
+          road.position.set(0, 0.03, bz + 18);
           scene.add(road);
-          const lRoad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x526075 }));
+          const lRoad = new THREE.Mesh(new THREE.BoxGeometry(40, 0.06, 16), new THREE.MeshStandardMaterial({ map: roadTex }));
           lRoad.position.set(0, 0.03, bz + 5);
           scene.add(lRoad);
           const sign = makeLabelSprite("Arazi: " + (b.arazi_name || "köy"), "#4ade80");
@@ -984,66 +1116,86 @@ GUI_HTML = """<!DOCTYPE html>
         }
 
         const bLabel = makeLabelSprite(`${b.name} (${b.arazi_name || ""})`, isSaray ? "#fbbf24" : "#60a5fa");
-        bLabel.position.set(bx, floors.length * 3.8 + 2.8, bz);
+        bLabel.position.set(bx, floors.length * 3.8 + 3.2, bz);
         scene.add(bLabel);
         teleportTargets.push({ label: `${b.arazi_name || "disk0"} → ${b.name}`, x: bx, y: 0, z: bz + 8.5 });
 
+        let maxW = 12;
         floors.forEach((fl, fi) => {
           const fy = fi * 3.8 + 0.08;
           const rooms = fl.rooms || [];
-          const bWidth = Math.max(11, rooms.length * 4.6);
-          const bDepth = 8.4;
+          const bWidth = Math.max(12, rooms.length * 4.8);
+          if (bWidth > maxW) maxW = bWidth;
+          const bDepth = 8.8;
+          bFootprints.push({ minX: bx - bWidth / 2 - 3.5, maxX: bx + bWidth / 2 + 3.5, minZ: bz - bDepth / 2 - 3.5, maxZ: bz + bDepth / 2 + 3.5 });
 
-          const floorSlab = new THREE.Mesh(
-            new THREE.BoxGeometry(bWidth, 0.16, bDepth),
-            new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.8 })
-          );
+          const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 0.16, bDepth), woodFloorMat);
           floorSlab.position.set(bx, fy, bz);
           scene.add(floorSlab);
 
-          const ceiling = new THREE.Mesh(
-            new THREE.BoxGeometry(bWidth + 0.4, 0.22, bDepth + 0.4),
-            new THREE.MeshStandardMaterial({ color: wallColor })
-          );
+          const ceiling = new THREE.Mesh(new THREE.BoxGeometry(bWidth + 0.5, 0.24, bDepth + 0.5), new THREE.MeshStandardMaterial({ color: wallColor }));
           ceiling.position.set(bx, fy + 3.65, bz);
           scene.add(ceiling);
 
-          const backWall = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 3.6, 0.25), wallMat);
+          // Solid walls + colliders
+          const backWall = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 3.6, 0.28), wallMat);
           backWall.position.set(bx, fy + 1.8, bz - bDepth / 2);
-          const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
+          addCollider(bx - bWidth / 2, bx + bWidth / 2, bz - bDepth / 2 - 0.35, bz - bDepth / 2 + 0.35, fy, fy + 3.6);
+
+          const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, bDepth), wallMat);
           leftWall.position.set(bx - bWidth / 2, fy + 1.8, bz);
-          const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.6, bDepth), wallMat);
+          addCollider(bx - bWidth / 2 - 0.35, bx - bWidth / 2 + 0.35, bz - bDepth / 2, bz + bDepth / 2, fy, fy + 3.6);
+
+          const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, bDepth), wallMat);
           rightWall.position.set(bx + bWidth / 2, fy + 1.8, bz);
+          addCollider(bx + bWidth / 2 - 0.35, bx + bWidth / 2 + 0.35, bz - bDepth / 2, bz + bDepth / 2, fy, fy + 3.6);
           scene.add(backWall, leftWall, rightWall);
 
-          const sideFrontW = (bWidth - 3.2) / 2;
+          // Front facade with real doorway frame + ajar wooden door + windows
+          const doorW = 2.8;
+          const sideFrontW = (bWidth - doorW) / 2;
           if (sideFrontW > 0.2) {
-            const flWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
+            const flWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.26), wallMat);
             flWall.position.set(bx - bWidth / 2 + sideFrontW / 2, fy + 1.8, bz + bDepth / 2);
-            const frWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.22), glassMat);
+            const frWall = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, 3.6, 0.26), wallMat);
             frWall.position.set(bx + bWidth / 2 - sideFrontW / 2, fy + 1.8, bz + bDepth / 2);
             scene.add(flWall, frWall);
+            addCollider(bx - bWidth / 2, bx - doorW / 2, bz + bDepth / 2 - 0.35, bz + bDepth / 2 + 0.35, fy, fy + 3.6);
+            addCollider(bx + doorW / 2, bx + bWidth / 2, bz + bDepth / 2 - 0.35, bz + bDepth / 2 + 0.35, fy, fy + 3.6);
+            // Windows
+            const winL = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.2, sideFrontW * 0.6), 1.4, 0.32), glassMat);
+            winL.position.set(bx - bWidth / 2 + sideFrontW / 2, fy + 1.9, bz + bDepth / 2);
+            const winR = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.2, sideFrontW * 0.6), 1.4, 0.32), glassMat);
+            winR.position.set(bx + bWidth / 2 - sideFrontW / 2, fy + 1.9, bz + bDepth / 2);
+            scene.add(winL, winR);
           }
+          // Doorway header & open wooden door leaf
+          const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.3, 0.9, 0.28), wallMat);
+          doorHeader.position.set(bx, fy + 3.15, bz + bDepth / 2);
+          const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 0.1), woodFloorMat);
+          doorLeaf.position.set(bx - doorW / 2 + 0.15, fy + 1.35, bz + bDepth / 2 - 0.55);
+          doorLeaf.rotation.y = 1.25;
+          scene.add(doorHeader, doorLeaf);
 
           rooms.forEach((rm, ri) => {
             const roomSpan = bWidth / Math.max(1, rooms.length);
             const rx = bx - bWidth / 2 + roomSpan * (ri + 0.5);
             if (ri > 0) {
               const divX = bx - bWidth / 2 + roomSpan * ri;
-              const divWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.4, bDepth * 0.65), wallMat);
-              divWall.position.set(divX, fy + 1.7, bz - bDepth * 0.15);
+              const divWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, bDepth * 0.62), wallMat);
+              divWall.position.set(divX, fy + 1.7, bz - bDepth * 0.18);
               scene.add(divWall);
+              addCollider(divX - 0.25, divX + 0.25, bz - bDepth / 2, bz + bDepth * 0.12, fy, fy + 3.4);
             }
             const roomTitle = `${b.name} / ${rm.name}`;
             roomCenters.push({ id: rm.id, name: rm.name, label: roomTitle, x: rx, y: fy + 0.08, z: bz });
             teleportTargets.push({ label: `  ↳ ${b.name} / ${rm.name}`, x: rx, y: fy, z: bz + 2.8 });
 
-            // Render real Desks ONLY if room has Masas; render Cabinets if it has Dolaps
             const masas = rm.masas || [];
             const dolaps = rm.dolaps || [];
             masas.forEach((ms, mi) => {
               const mx = rx + (mi - (masas.length - 1) / 2) * 2.1;
-              const deskScreen = addOfficeDesk(mx, fy + 0.08, bz - 1.2, `${roomTitle} (${ms.name})`, ms.id);
+              const deskScreen = addOfficeDesk(mx, fy + 0.08, bz - 1.4, `${roomTitle} (${ms.name})`, ms.id);
               clickTargets.push(deskScreen);
             });
             dolaps.forEach((dl, di) => {
@@ -1053,14 +1205,13 @@ GUI_HTML = """<!DOCTYPE html>
               clickTargets.push(cabMesh);
             });
 
-            // Render AI Agent Persons inside their room
             (rm.agents || []).forEach((ag, ai) => {
-              const agX = rx + (ai % 2 === 0 ? 0.55 : -0.55);
-              const agMesh = addAgentPerson(agX, fy + 0.08, bz - 0.45, ag.actor, ag.masa_id || rm.main_masa_id || rm.id);
+              const agX = rx + (ai % 2 === 0 ? 0.65 : -0.65);
+              const rBounds = { minX: rx - roomSpan / 2 + 0.4, maxX: rx + roomSpan / 2 - 0.4, minZ: bz - bDepth / 2 + 0.5, maxZ: bz + bDepth / 2 - 0.8 };
+              const agMesh = addAgentPerson(agX, fy + 0.08, bz + 0.4, ag.actor, ag.masa_id || rm.main_masa_id || rm.id, rBounds);
               clickTargets.push(agMesh);
             });
 
-            // Render Sims-style room decor & wall paintings
             (rm.decor || []).forEach((dec) => {
               addDecorMesh(rx, fy + 0.08, bz, dec);
             });
@@ -1074,37 +1225,75 @@ GUI_HTML = """<!DOCTYPE html>
 
         if (isSaray) {
           const dome = new THREE.Mesh(
-            new THREE.ConeGeometry(3.2, 2.2, 12),
-            new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 })
+            new THREE.ConeGeometry(3.4, 2.5, 12),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.35, roughness: 0.35 })
           );
-          dome.position.set(bx, floors.length * 3.8 + 1.2, bz);
+          dome.position.set(bx, floors.length * 3.8 + 1.35, bz);
           scene.add(dome);
+        } else {
+          const roof = new THREE.Mesh(
+            new THREE.ConeGeometry(maxW * 0.58, 2.2, 4),
+            new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 })
+          );
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(bx, floors.length * 3.8 + 1.2, bz);
+          scene.add(roof);
         }
       });
 
-      // Third-person player avatar
-      const avatarGroup = new THREE.Group();
-      const bodyMesh = new THREE.Mesh(
-        new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.28, 0.75, 4, 8) : new THREE.BoxGeometry(0.55, 1.1, 0.35),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.3 })
-      );
-      bodyMesh.position.y = 0.78;
-      const headMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 12, 12),
-        new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
-      );
-      headMesh.position.y = 1.58;
-      const visorMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.12, 0.14),
-        new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x5eead4, emissiveIntensity: 0.6 })
-      );
-      visorMesh.position.set(0, 1.6, -0.18);
-      avatarGroup.add(bodyMesh, headMesh, visorMesh);
+      // Varied Trees, Bushes & Grass Tufts (strictly outside building footprints, roads & river)
+      function isClearNature(nx, nz) {
+        if (Math.abs(nx) < 4.5) return false; // main road/bridge
+        if (Math.abs(nz + 15) < 5.0) return false; // river
+        for (const fp of bFootprints) {
+          if (nx >= fp.minX && nx <= fp.maxX && nz >= fp.minZ && nz <= fp.maxZ) return false;
+        }
+        return true;
+      }
+      function addVariedTree(tx, tz, kind, sc) {
+        if (!isClearNature(tx, tz)) return;
+        const tg = new THREE.Group();
+        const barkColor = kind === 2 ? 0xe2e8f0 : 0x5c3a21;
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16 * sc, 0.28 * sc, 2.4 * sc, 7),
+          new THREE.MeshStandardMaterial({ color: barkColor, roughness: 0.9 })
+        );
+        trunk.position.y = 1.2 * sc;
+        tg.add(trunk);
+        if (kind === 0) {
+          // Pine
+          const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.4 * sc, 2.7 * sc, 8), new THREE.MeshStandardMaterial({ color: 0x1b4d24 }));
+          c1.position.y = 3.0 * sc;
+          const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.0 * sc, 2.1 * sc, 8), new THREE.MeshStandardMaterial({ color: 0x256b31 }));
+          c2.position.y = 4.2 * sc;
+          tg.add(c1, c2);
+        } else {
+          // Oak / Birch rounded multi-canopy
+          const leafCol = kind === 2 ? 0x65a30d : 0x2e7d32;
+          const mat = new THREE.MeshStandardMaterial({ color: leafCol, roughness: 0.85 });
+          [[0, 3.1, 0, 1.35], [-0.7, 2.7, 0.5, 0.9], [0.7, 2.8, -0.4, 0.95]].forEach(([cx, cy, cz, cr]) => {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(cr * sc, 8, 8), mat);
+            sp.position.set(cx * sc, cy * sc, cz * sc);
+            tg.add(sp);
+          });
+        }
+        tg.position.set(tx, 0, tz);
+        scene.add(tg);
+      }
+      for (let i = 0; i < 60; i++) {
+        const ang = (i / 60) * Math.PI * 2 + (i % 5) * 0.13;
+        const dist = 22 + (i % 7) * 8;
+        addVariedTree(Math.cos(ang) * dist, Math.sin(ang) * dist - 18, i % 3, 0.8 + (i % 4) * 0.25);
+      }
+
+      // Third-person articulated human avatar
+      const avatarGroup = makeHumanoid({ shirt: 0x0284c7, pants: 0x0f172a, hair: 0x3b2314, isAgent: false });
       playerRig.add(avatarGroup);
 
-      // Camera & Movement State
-      let camMode = "tps"; // "tps" | "fps"
-      let yaw = 0, pitch = -0.18, tpsDist = 5.4;
+      // Camera & Movement State (Default: FPS)
+      let camMode = "fps";
+      let yaw = 0, pitch = -0.05, tpsDist = 5.4;
+      let velY = 0;
       const keys = {};
       let dragging = false, moved = false, px = 0, py = 0;
       let hoveredTarget = null;
@@ -1121,7 +1310,7 @@ GUI_HTML = """<!DOCTYPE html>
         btnFps.style.color = isFps ? "var(--accent)" : "var(--text)";
         if (isFps && pitch < -0.6) pitch = -0.05;
       }
-      setCamMode("tps");
+      setCamMode("fps");
 
       btnTps.onclick = () => setCamMode("tps");
       btnFps.onclick = () => setCamMode("fps");
@@ -1185,6 +1374,7 @@ GUI_HTML = """<!DOCTYPE html>
       populateTeleport();
 
       document.getElementById("btn-teleport-3d").onclick = () => {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
         tpModal.style.display = tpModal.style.display === "none" ? "block" : "none";
       };
       document.getElementById("close-teleport-3d").onclick = () => { tpModal.style.display = "none"; };
@@ -1225,6 +1415,7 @@ GUI_HTML = """<!DOCTYPE html>
       });
 
       document.getElementById("btn-decor-3d").onclick = () => {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
         const rm = findNearestRoom();
         document.getElementById("decor-room-hint").textContent = rm ? `Aktif Oda: ${rm.label}` : "Bir odanın içine yürüyün.";
         decModal.style.display = decModal.style.display === "none" ? "block" : "none";
@@ -1232,6 +1423,7 @@ GUI_HTML = """<!DOCTYPE html>
       document.getElementById("close-decor-3d").onclick = () => { decModal.style.display = "none"; };
 
       async function openDeskModal(target) {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
         sittingAt = target.userData.sitPos || null;
         if (sittingAt) {
           playerRig.position.set(sittingAt.x, sittingAt.y, sittingAt.z);
@@ -1365,24 +1557,50 @@ GUI_HTML = """<!DOCTYPE html>
       dom.addEventListener("wheel", onWheel, { passive: false });
       dom.addEventListener("click", onClick);
 
+      function resolveXZ(nx, nz, py) {
+        const rad = 0.35;
+        let rx = nx, rz = nz;
+        for (const c of colliders) {
+          if (py + 1.6 < c.yMin || py > c.yMax) continue;
+          if (rx + rad > c.minX && rx - rad < c.maxX && rz + rad > c.minZ && rz - rad < c.maxZ) {
+            const dx1 = Math.abs((c.minX - rad) - rx);
+            const dx2 = Math.abs((c.maxX + rad) - rx);
+            const dz1 = Math.abs((c.minZ - rad) - rz);
+            const dz2 = Math.abs((c.maxZ + rad) - rz);
+            const m = Math.min(dx1, dx2, dz1, dz2);
+            if (m === dx1) rx = c.minX - rad;
+            else if (m === dx2) rx = c.maxX + rad;
+            else if (m === dz1) rz = c.minZ - rad;
+            else rz = c.maxZ + rad;
+          }
+        }
+        return [rx, rz];
+      }
+
       const rayHUD = new THREE.Raycaster();
       let lastTime = performance.now();
+      let walkPhase = 0;
 
       function animate(now) {
         const dt = Math.min(0.05, ((now || performance.now()) - lastTime) / 1000);
         lastTime = now || performance.now();
 
-        const speed = (keys["shift"] ? 8.5 : 4.5) * dt;
+        // Clouds drift & river flows
+        clouds.forEach(cg => {
+          cg.position.x += cg.userData.speed * dt;
+          if (cg.position.x > 130) cg.position.x = -130;
+        });
+        waterTex.offset.y -= dt * 0.45;
+
+        const speed = (keys["shift"] ? 8.8 : 4.8) * dt;
         const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
         const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
 
-        let mx = 0, mz = 0, my = 0;
+        let mx = 0, mz = 0;
         if (keys["w"] || keys["arrowup"]) { mx += fwdX; mz += fwdZ; }
         if (keys["s"] || keys["arrowdown"]) { mx -= fwdX; mz -= fwdZ; }
         if (keys["a"] || keys["arrowleft"]) { mx -= rightX; mz -= rightZ; }
         if (keys["d"] || keys["arrowright"]) { mx += rightX; mz += rightZ; }
-        if (keys[" "] || keys["q"]) my += 1;
-        if (keys["c"]) my -= 1;
 
         // WebXR thumbstick locomotion when headset is active
         if (renderer.xr.isPresenting && activeXRSession) {
@@ -1396,21 +1614,72 @@ GUI_HTML = """<!DOCTYPE html>
           }
         }
 
+        const isMoving = !sittingAt && Math.hypot(mx, mz) > 0.001;
         if (!sittingAt) {
-          const len = Math.hypot(mx, mz);
-          if (len > 0.001) {
-            playerRig.position.x = Math.max(-70, Math.min(70, playerRig.position.x + (mx / len) * speed));
-            playerRig.position.z = Math.max(-90, Math.min(70, playerRig.position.z + (mz / len) * speed));
+          if (isMoving) {
+            const len = Math.hypot(mx, mz);
+            const tx = Math.max(-95, Math.min(95, playerRig.position.x + (mx / len) * speed));
+            const tz = Math.max(-95, Math.min(95, playerRig.position.z + (mz / len) * speed));
+            const [rx, rz] = resolveXZ(tx, tz, playerRig.position.y);
+            playerRig.position.x = rx;
+            playerRig.position.z = rz;
           }
-          if (my !== 0) {
-            playerRig.position.y = Math.max(0, Math.min(18, playerRig.position.y + my * speed));
+          // Real Gravity & Jumping (Space jumps, gravity pulls back to ground)
+          const groundY = (Math.abs(playerRig.position.x) < 3.1 && Math.abs(playerRig.position.z + 15) < 4.1) ? 0.32 : 0;
+          if (keys[" "] && playerRig.position.y <= groundY + 0.06) {
+            velY = 7.0;
+          }
+          velY -= 18.5 * dt;
+          playerRig.position.y += velY * dt;
+          if (playerRig.position.y <= groundY) {
+            playerRig.position.y = groundY;
+            velY = 0;
           }
         }
 
-        // Subtle live animation for AI Agent Persons
-        const tNow = (now || performance.now()) * 0.003;
+        // Player walking limb animation (TPS)
+        if (isMoving) walkPhase += dt * 10;
+        else walkPhase = 0;
+        const pLimbs = avatarGroup.userData.limbs;
+        if (pLimbs) {
+          const sw = isMoving ? Math.sin(walkPhase) * 0.55 : 0;
+          pLimbs.legL.rotation.x = sw;
+          pLimbs.legR.rotation.x = -sw;
+          pLimbs.armL.rotation.x = -sw * 0.7;
+          pLimbs.armR.rotation.x = sw * 0.7;
+        }
+
+        // Moving / Working AI Agent Humanoids inside their rooms
         agentAvatars.forEach(ag => {
-          ag.position.y = ag.userData.baseY + Math.sin(tNow + ag.userData.phase) * 0.035;
+          const p = ag.userData.patrol;
+          const limbs = ag.userData.limbs;
+          if (!p || !limbs) return;
+          p.timer -= dt;
+          if (p.timer <= 0) {
+            p.targetX = p.minX + Math.random() * Math.max(0.4, p.maxX - p.minX);
+            p.targetZ = p.minZ + Math.random() * Math.max(0.4, p.maxZ - p.minZ);
+            p.timer = 2.5 + Math.random() * 3.5;
+          }
+          const dx = p.targetX - ag.position.x;
+          const dz = p.targetZ - ag.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.12) {
+            const step = Math.min(dist, 1.35 * dt);
+            ag.position.x += (dx / dist) * step;
+            ag.position.z += (dz / dist) * step;
+            ag.rotation.y = Math.atan2(-dx, -dz);
+            const w = Math.sin(now * 0.008 + p.baseX) * 0.5;
+            limbs.legL.rotation.x = w;
+            limbs.legR.rotation.x = -w;
+            limbs.armL.rotation.x = -w * 0.6;
+            limbs.armR.rotation.x = w * 0.6;
+          } else {
+            limbs.legL.rotation.x = 0;
+            limbs.legR.rotation.x = 0;
+            // Subtle typing/working arm motion when at desk
+            limbs.armL.rotation.x = -0.6 + Math.sin(now * 0.012) * 0.15;
+            limbs.armR.rotation.x = -0.6 - Math.sin(now * 0.012) * 0.15;
+          }
         });
 
         avatarGroup.rotation.y = yaw;
