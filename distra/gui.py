@@ -8,7 +8,9 @@ floors, drop desks, organize binders, and write documents.
 
 from __future__ import annotations
 
+import ast
 import json
+import subprocess
 import threading
 import urllib.parse
 import urllib.request
@@ -245,9 +247,20 @@ GUI_HTML = """<!DOCTYPE html>
             <div id="desk-modal-docs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
             <input id="desk-modal-evrak-name" placeholder="Yeni/mevcut evrak adı (ör. notlar.txt)" style="width:100%;margin-bottom:8px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:8px;font-size:12px;" />
             <textarea id="desk-modal-evrak-body" placeholder="Masada otururken evrak içeriğini yazın..." style="min-height:170px;margin-bottom:10px;"></textarea>
-            <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px;">
               <button class="new-btn" id="desk-modal-save-btn">Masaya Kaydet</button>
               <button class="crumb" id="desk-modal-open2d-btn">2D Masada Aç</button>
+            </div>
+            <div style="border-top:1px solid #25334a;padding-top:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;color:#c7d3e6;font-weight:600;">Masa Bilgisayarı Terminali</span>
+                <span id="desk-term-badge" class="pill" style="font-size:10px;padding:2px 8px;">Başlatılıyor...</span>
+              </div>
+              <pre id="desk-term-out" style="background:#05080f;color:#9de8c0;border:1px solid #1f2b3f;border-radius:8px;padding:8px;font-size:11px;max-height:130px;overflow-y:auto;margin:0 0 8px 0;white-space:pre-wrap;"></pre>
+              <div style="display:flex;gap:6px;">
+                <input id="desk-term-input" placeholder="Komut yaz (help, ls, read, write, calc...)" style="flex:1;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:7px;font-size:12px;font-family:monospace;" />
+                <button class="new-btn" id="desk-term-run" style="padding:7px 12px;">Çalıştır</button>
+              </div>
             </div>
           </div>
 
@@ -1673,6 +1686,49 @@ GUI_HTML = """<!DOCTYPE html>
           switchTab("spaces");
           load(target.userData.targetId);
         };
+        const termOut = document.getElementById("desk-term-out");
+        const termIn = document.getElementById("desk-term-input");
+        const termBadge = document.getElementById("desk-term-badge");
+        async function runDeskTerm(cmdText) {
+          try {
+            const res = await api("/api/gui/terminal", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ node_id: target.userData.targetId, cmd: cmdText, actor: state.actor })
+            });
+            if (res.mode === "full") {
+              termBadge.textContent = "Saray: Tam Linux Terminali";
+              termBadge.style.borderColor = "#33d6a6";
+              termBadge.style.color = "#33d6a6";
+            } else {
+              termBadge.textContent = "Kısıtlı Masa Terminali";
+              termBadge.style.borderColor = "#f5b841";
+              termBadge.style.color = "#f5b841";
+            }
+            if (cmdText && cmdText !== "help") {
+              termOut.textContent += `\\n$ ${cmdText}\\n${res.output || ""}\\n`;
+            } else {
+              termOut.textContent = res.output || "";
+            }
+            termOut.scrollTop = termOut.scrollHeight;
+          } catch (err) {
+            termOut.textContent += `\\n[Hata] ${err.message}\\n`;
+          }
+        }
+        termOut.textContent = "Masa bilgisayarı açılıyor...";
+        runDeskTerm("help");
+        document.getElementById("desk-term-run").onclick = () => {
+          const c = termIn.value.trim();
+          if (!c) return;
+          termIn.value = "";
+          runDeskTerm(c);
+        };
+        termIn.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            document.getElementById("desk-term-run").click();
+          }
+        };
       }
 
       document.getElementById("stand-up-btn").onclick = () => {
@@ -2727,6 +2783,90 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 if self.path == "/api/gui/run-agent":
                     res = run_demo_agent(kernel)
                     self._send_json(200, res)
+                    return
+                if self.path == "/api/gui/terminal":
+                    node_id = data["node_id"]
+                    cmd = (data.get("cmd") or "").strip()
+                    actor = data.get("actor", "egemen")
+                    node = kernel.get_node(node_id)
+                    ancestors = [node] + kernel.get_ancestors(node_id)
+                    is_saray = any(a.node_type == NodeType.SARAY for a in ancestors)
+                    if is_saray:
+                        if not cmd or cmd == "help":
+                            self._send_json(200, {
+                                "mode": "full",
+                                "blocked": False,
+                                "output": "Saray Tam Linux Terminali aktif. Herhangi bir bash/Linux komutu çalıştırabilirsiniz (ör. pwd, uname -a, ls, python3 --version).",
+                            })
+                            return
+                        proc = subprocess.run(
+                            ["bash", "-lc", cmd],
+                            cwd=str(kernel.root_dir),
+                            capture_output=True,
+                            text=True,
+                            timeout=8,
+                        )
+                        out = (proc.stdout or "") + (proc.stderr or "")
+                        self._send_json(200, {
+                            "mode": "full",
+                            "blocked": False,
+                            "exit_code": proc.returncode,
+                            "output": out.strip() or f"(exit {proc.returncode})",
+                        })
+                        return
+                    # Restricted spatial terminal for non-Saray desks
+                    if not cmd or cmd == "help":
+                        self._send_json(200, {
+                            "mode": "restricted",
+                            "blocked": False,
+                            "output": "Kısıtlı Masa Terminali | İzinli komutlar: help, whoami, pwd, ls, read <evrak>, write <evrak> <icerik>, calc <ifade>",
+                        })
+                        return
+                    if cmd == "whoami":
+                        self._send_json(200, {"mode": "restricted", "blocked": False, "output": f"Aktör: {actor} | Konum: {node.name} (Kısıtlı)"})
+                        return
+                    if cmd == "pwd":
+                        self._send_json(200, {"mode": "restricted", "blocked": False, "output": kernel.format_path(node_id)})
+                        return
+                    if cmd == "ls":
+                        children = kernel.list_children(node_id)
+                        lines = [f"[{c.node_type.value}] {c.name}" for c in children]
+                        self._send_json(200, {"mode": "restricted", "blocked": False, "output": "\n".join(lines) or "(boş masa)"})
+                        return
+                    if cmd.startswith("read "):
+                        target_name = cmd[5:].strip()
+                        children = kernel.list_children(node_id)
+                        match = next((c for c in children if c.name == target_name and c.node_type == NodeType.EVRAK), None)
+                        if not match:
+                            self._send_json(200, {"mode": "restricted", "blocked": False, "output": f"Evrak bulunamadı: {target_name}"})
+                            return
+                        self._send_json(200, {"mode": "restricted", "blocked": False, "output": kernel.read_evrak(match.id)})
+                        return
+                    if cmd.startswith("write "):
+                        parts = cmd[6:].strip().split(" ", 1)
+                        if len(parts) < 2 or not parts[0]:
+                            self._send_json(200, {"mode": "restricted", "blocked": False, "output": "Kullanım: write <evrak-adi> <icerik>"})
+                            return
+                        kernel.write_evrak(node_id, parts[0], parts[1], owner=actor)
+                        self._send_json(200, {"mode": "restricted", "blocked": False, "output": f"Kaydedildi: {parts[0]}"})
+                        return
+                    if cmd.startswith("calc "):
+                        expr = cmd[5:].strip()
+                        try:
+                            tree = ast.parse(expr, mode="eval")
+                            allowed_nodes = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.UAdd, ast.USub)
+                            if not all(isinstance(n, allowed_nodes) for n in ast.walk(tree)):
+                                raise ValueError("Yalnızca temel aritmetik desteklenir.")
+                            val = eval(compile(tree, "<calc>", "eval"), {"__builtins__": {}}, {})
+                            self._send_json(200, {"mode": "restricted", "blocked": False, "output": str(val)})
+                        except Exception as exc:
+                            self._send_json(200, {"mode": "restricted", "blocked": False, "output": f"Hesap hatası: {exc}"})
+                        return
+                    self._send_json(200, {
+                        "mode": "restricted",
+                        "blocked": True,
+                        "output": "[YETKİ SINIRI] Tam Linux terminali yalnızca Saray (Egemen) masasında açıktır. İzin verilenler: help, whoami, pwd, ls, read, write, calc.",
+                    })
                     return
                 if self.path == "/api/gui/agent-chat":
                     agent_name = data.get("agent", "Asistan Ajan")

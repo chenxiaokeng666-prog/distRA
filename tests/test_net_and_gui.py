@@ -12,6 +12,7 @@ from pathlib import Path
 from distra.gui import DistraGUIServer
 from distra.kernel import DistraKernel
 from distra.network import DistraNetClient, DistraNetServer
+from distra.ontology import NodeType
 
 
 class TestDistraNetworkAndGUI(unittest.TestCase):
@@ -162,6 +163,49 @@ class TestDistraNetworkAndGUI(unittest.TestCase):
                 "/turkiye/disk-tr/anadolu/ajan-ofisi/kat-1/arsiv-odasi/mavi-dolap/proje-klasoru/mimari-rapor/kat-plani.md"
             )
             self.assertIn("Kat ve Oda Planı", self.tr_kernel.read_evrak(evrak_archive.id))
+
+            # Saray desk terminal -> mode == "full", Linux command works
+            saray_term_req = urllib.request.Request(
+                f"{base}/api/gui/terminal",
+                data=json.dumps({"node_id": masa_id, "cmd": "uname -s", "actor": "hakan"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(saray_term_req) as resp:
+                saray_term = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(saray_term["mode"], "full")
+                self.assertFalse(saray_term["blocked"])
+                self.assertIn("Linux", saray_term["output"])
+
+            # Non-Saray desk terminal (ajan-ofisi masa) -> mode == "restricted"
+            arsiv_odasi = self.tr_kernel.resolve_path(
+                "/turkiye/disk-tr/anadolu/ajan-ofisi/kat-1/arsiv-odasi"
+            )
+            ofis_masa = self.tr_kernel.create_node(
+                NodeType.MASA, "ofis-masasi", owner="hakan", parent_id=arsiv_odasi.id
+            )
+            blocked_req = urllib.request.Request(
+                f"{base}/api/gui/terminal",
+                data=json.dumps({"node_id": ofis_masa.id, "cmd": "uname -a", "actor": "ajan-mimar"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(blocked_req) as resp:
+                blocked_res = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(blocked_res["mode"], "restricted")
+                self.assertTrue(blocked_res["blocked"])
+                self.assertIn("YETKİ SINIRI", blocked_res["output"])
+
+            calc_req = urllib.request.Request(
+                f"{base}/api/gui/terminal",
+                data=json.dumps({"node_id": ofis_masa.id, "cmd": "calc 6*7", "actor": "ajan-mimar"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(calc_req) as resp:
+                calc_res = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(calc_res["mode"], "restricted")
+                self.assertEqual(calc_res["output"], "42")
 
             # Delete renamed file via GUI API
             del_req = urllib.request.Request(

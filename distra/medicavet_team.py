@@ -139,7 +139,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
             "Doğrudan '1.' maddeden başla; her maddeye tek satır somut değer yaz "
-            "(1: Azerbaycan/Irak/Sırbistan | 2: CTD Modül 1-5 hazır | 3: 7 gün | 4: 250 kg, her ayın 15'i):\n"
+            "(ör. Azerbaycan/Irak/Sırbistan, CTD Modül 1-5 hazır, 7 gün, 250 kg / her ayın 15'i):\n"
             "1. Hedef Bölgeler ve Öncelikli Ülkeler\n"
             "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD)\n"
             "3. Soğuk Zincir (2-8°C) Lojistik ve Gümrük Süresi (gün)\n"
@@ -213,8 +213,11 @@ def run_medicavet_department(
         )
         if private_ctx:
             extra = []
-            if private_ctx.get("products_sample"):
-                extra.append(f"Ürünler: {private_ctx['products_sample'][:280]}")
+            prods = [p.strip() for p in private_ctx.get("products_sample", "").split(",") if p.strip()]
+            if prods:
+                focus_product = prods[int(time.time() // 60) % len(prods)]
+                extra.append(f"Odak Ürün: {focus_product}")
+                extra.append(f"Ürün Portföyü: {', '.join(prods[:8])}")
             if role.actor in ("ajan-kg", "ajan-kkl") and private_ctx.get("lab_brief"):
                 extra.append(f"Lab/Kalite: {private_ctx['lab_brief'][:260]}")
             elif role.actor == "ajan-ihracat" and private_ctx.get("export_brief"):
