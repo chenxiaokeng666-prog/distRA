@@ -329,7 +329,11 @@ GUI_HTML = """<!DOCTYPE html>
 
     document.getElementById("run-agent-btn").onclick = async () => {
       try {
-        const res = await api("/api/gui/run-agent", { method: "POST", body: "{}" });
+        const res = await api("/api/gui/run-agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}"
+        });
         load(res.oda_id);
       } catch (err) { alert(err.message); }
     };
@@ -350,11 +354,16 @@ def run_demo_agent(kernel: DistraKernel, *, agent_name: str = "ajan-mimar") -> d
         oda = world["oda"]
     else:
         ulke = countries[0]
-        arazi = kernel.list_children(ulke.id, NodeType.ARAZI)[0]
-        beylik = kernel.list_children(arazi.id, NodeType.BEYLIK)[0]
-        saray = kernel.list_children(beylik.id, NodeType.SARAY)[0]
-        kat0 = kernel.list_children(saray.id, NodeType.KAT)[0]
-        oda = kernel.list_children(kat0.id, NodeType.ODA)[0]
+        arazis = kernel.list_children(ulke.id, NodeType.ARAZI)
+        arazi = arazis[0] if arazis else kernel.ensure_node(NodeType.ARAZI, "disk0", owner=agent_name, parent_id=ulke.id)
+        beyliks = kernel.list_children(arazi.id, NodeType.BEYLIK)
+        beylik = beyliks[0] if beyliks else kernel.ensure_node(NodeType.BEYLIK, "ana-beylik", owner=agent_name, parent_id=arazi.id)
+        sarays = kernel.list_children(beylik.id, NodeType.SARAY)
+        saray = sarays[0] if sarays else kernel.ensure_node(NodeType.SARAY, "saray", owner=agent_name, parent_id=beylik.id)
+        kats = kernel.list_children(saray.id, NodeType.KAT)
+        kat0 = kats[0] if kats else kernel.ensure_node(NodeType.KAT, "kat-1", owner=agent_name, parent_id=saray.id)
+        odas = kernel.list_children(kat0.id, NodeType.ODA)
+        oda = odas[0] if odas else kernel.ensure_node(NodeType.ODA, "ana-oda", owner=agent_name, parent_id=kat0.id)
 
     # 1. Agent enters main room & drops its own desk
     kernel.join_room(
@@ -507,6 +516,8 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 self._send_json(404, {"error": "Not found"})
             except (KernelError, OntologyError, KeyError, ValueError) as exc:
                 self._send_json(400, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(500, {"error": f"Sunucu hatası: {exc}"})
 
     return DistraGUIHandler
 
