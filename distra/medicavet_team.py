@@ -91,11 +91,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="gmp-parti-onay.txt",
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
-            "Doğrudan '1.' maddeden başla, GMP kabul aralıklarına uygun değerler yaz:\n"
-            "1. Temiz Oda & Basınç Farkı (+10..+20 Pa aralığı): ...\n"
+            "Doğrudan '1.' maddeden başla, her satırı somut değerle doldur (ör. +16 Pa, Lot #H-412, 2.1 ppm, Onaylı):\n"
+            "1. Temiz Oda & Basınç Farkı (Pa): ...\n"
             "2. Hammadde Lot İzlenebilirliği (Lot No): ...\n"
-            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (< 5 ppm): ...\n"
-            "4. Parti Serbest Bırakma Ön Kararı (Onaylı / Şartlı): ..."
+            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (ppm): ...\n"
+            "4. Parti Serbest Bırakma Ön Kararı: ..."
         ),
     ),
     DepartmentRole(
