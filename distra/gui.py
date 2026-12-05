@@ -1608,7 +1608,10 @@ GUI_HTML = """<!DOCTYPE html>
             outs.slice(0, 6).forEach(o => {
               const row = document.createElement("div");
               row.className = "list-item";
-              row.innerHTML = `<strong style="color:#c084fc">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><br/><span class="hint">${o.preview.slice(0, 140)}...</span>`;
+              row.style.cursor = "pointer";
+              const safe = (o.content || o.preview || "").replace(/</g, "&lt;");
+              row.innerHTML = `<strong style="color:#c084fc">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span> <span class="hint" style="float:right;">(2D'de Aç &rarr;)</span><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:monospace;font-size:11px;line-height:1.4;color:#e2e8f0;">${safe}</pre>`;
+              row.onclick = () => { compModal.style.display = "none"; switchTab("spaces"); load(o.id); };
               compList.appendChild(row);
             });
           }
