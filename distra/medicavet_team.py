@@ -12,6 +12,8 @@ turns so local GPU/CPU hardware stays cool during continuous operation.
 
 from __future__ import annotations
 
+import glob
+import subprocess
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +21,54 @@ from typing import Any
 from .kernel import DistraKernel
 from .ollama_agent import run_ollama_agent
 from .ontology import NodeType
+
+
+def read_thermals() -> dict[str, float | None]:
+    """Read current NVIDIA GPU and Linux CPU temperatures in Celsius."""
+    gpu_temp: float | None = None
+    cpu_temp: float | None = None
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"],
+            text=True,
+            timeout=3,
+        ).strip()
+        if out:
+            gpu_temp = float(out.splitlines()[0].strip())
+    except Exception:
+        pass
+
+    temps: list[float] = []
+    for p in glob.glob("/sys/class/thermal/thermal_zone*/temp"):
+        try:
+            val = int(open(p, encoding="utf-8").read().strip()) / 1000.0
+            if 0 < val < 130:
+                temps.append(val)
+        except Exception:
+            pass
+    if temps:
+        cpu_temp = max(temps)
+    return {"gpu_temp_c": gpu_temp, "cpu_temp_c": cpu_temp}
+
+
+def wait_for_thermal_cooldown(
+    *,
+    max_gpu_c: float = 75.0,
+    max_cpu_c: float = 82.0,
+    max_wait_s: float = 30.0,
+) -> dict[str, Any]:
+    """Pause execution if GPU or CPU exceeds safe thermal thresholds."""
+    waited = 0.0
+    thermals = read_thermals()
+    while waited < max_wait_s:
+        g = thermals["gpu_temp_c"]
+        c = thermals["cpu_temp_c"]
+        if (g is None or g < max_gpu_c) and (c is None or c < max_cpu_c):
+            break
+        time.sleep(3.0)
+        waited += 3.0
+        thermals = read_thermals()
+    return {**thermals, "waited_s": waited}
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +190,7 @@ def run_medicavet_department(
             evrak_name=role.evrak_name,
             prev_content=prev_content,
         )
+        thermals_before = wait_for_thermal_cooldown()
         res = run_ollama_agent(
             kernel,
             task=task,
@@ -149,6 +200,7 @@ def run_medicavet_department(
             ollama_url=ollama_url,
             max_steps=8,
         )
+        thermals_after = read_thermals()
         evrak_path = f"{oda_path}/{role.masa_name}/{role.evrak_name}"
         content = ""
         try:
@@ -166,6 +218,8 @@ def run_medicavet_department(
                 "evrak_path": evrak_path,
                 "content": content,
                 "trace": res["trace"],
+                "thermals_before": thermals_before,
+                "thermals_after": thermals_after,
             }
         )
         if cooldown_seconds > 0 and idx < len(MEDICAVET_ROLES) - 1:

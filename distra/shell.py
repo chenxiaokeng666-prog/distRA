@@ -837,7 +837,14 @@ def main(argv: list[str] | None = None) -> int:
                 _print_json(results)
             else:
                 for r in results:
+                    tb = r.get("thermals_before", {})
+                    ta = r.get("thermals_after", {})
                     print(f"=== {r['title']} ({r['actor']}) ===")
+                    print(
+                        f"Isı: GPU {tb.get('gpu_temp_c')}°C -> {ta.get('gpu_temp_c')}°C | "
+                        f"CPU {tb.get('cpu_temp_c')}°C -> {ta.get('cpu_temp_c')}°C "
+                        f"(dinlenme: {tb.get('waited_s', 0)}s)"
+                    )
                     print(f"Evrak: {r['evrak_path']}")
                     print(r["content"] or "(evrak oluşturulamadı)")
                     print()
