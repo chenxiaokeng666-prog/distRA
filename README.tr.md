@@ -2,9 +2,9 @@
 
 # distRA
 
-**İnsanlar ve AI ajanlar için gerçeğe öykünen, iç içe klasörsüz mekânsal işletim sistemi çekirdeği, dosya sistemi arayüzü ve MCP sunucusu.**
+**Bilişim yönetişimini bir üst seviyeye çıkarmak ve AI ajanları etkin kullanıma çekmek için tasarlanmış, dünyanın mekânsal dijital ikizi.**
 
-*Klasör içinde klasör olmaz. Katı tipli mekânsal ontoloji (`Ülke → Arazi → Beylik → Saray/Bina → Kat → Oda → Masa/Dolap → Klasör → Dosya → Evrak`).*
+*Klasör içinde klasör olmaz. Katı tipli mekânsal ontoloji (`Ülke → Arazi → Beylik → Saray/Bina → Kat → Oda → Masa/Dolap → Klasör → Dosya → Evrak`), kalıcı AI personel & yetki yönetimi ve boot edilebilir Debian VM.*
 
 [![CI](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml/badge.svg)](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml)
 [![License: MIT](https://github.com/gitmuhammedalbayrak/distRA/blob/main/LICENSE)](LICENSE)

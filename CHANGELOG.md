@@ -2,6 +2,16 @@
 
 All notable changes to **distRA** are documented in this file.
 
+## [0.3.0] - 2026-12-05
+
+### Added
+- **Spatial Desktop GUI (`distra/gui.py`)**: Custom SVG icons for all 12 spatial types, object-level right-click editing (`Rename`, `Delete`, `Open`), live clickable agent step trace, and **Personnel & AI Integration** tab (`Personel & AI`).
+- **Persistent AI Staff Registry (`staff_agents` in `distra/kernel.py`)**: Save AI personnel with assigned room, desk, model, task prompt, and spatial role grants directly from the UI.
+- **Ollama LLM Agent Loop (`distra/ollama_agent.py`, `agent` CLI)**: Native local LLM tool-calling (`distra_join_room`, `distra_write_evrak`, `distra_read_evrak`, `distra_post_board`, `distra_read_board`, `distra_who`) with thermal-friendly `num_ctx`/`num_predict`/`keep_alive` defaults.
+- **Sequential Department Runner (`distra/medicavet_team.py`, `medicavet-run` CLI)**: 4-specialist department workflow (`KG`, `KKL Ar-Ge`, `Üretim Ar-Ge`, `İhracat-İthalat`) with cooldowns for 24/7 low-heat operation.
+- **Inter-Land Network Federation (`distra/network.py`)**: Pure-stdlib HTTP+JSON `serve`, `peer-ls`, and `send` commands.
+- **Bootable Debian Bookworm VM (`distro/`)**: Boots straight into `distRA` with persistent `arazi.img`, live GUI (`18484`), and federation (`17474`).
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

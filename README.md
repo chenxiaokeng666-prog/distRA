@@ -2,9 +2,9 @@
 
 # distRA
 
-**A spatial, non-recursive OS kernel, filesystem interface, and MCP server for humans and AI agents.**
+**A digital twin of the physical world for next-generation IT governance and autonomous AI agents.**
 
-*No folders inside folders. Real-world spatial ontology (`Country → Land → Hegemony → Palace/Building → Floor → Room → Desk/Cabinet → Binder → File → Document`) with strict type-containment rules.*
+*No folders inside folders. Real-world spatial ontology (`Country → Land → Hegemony → Palace/Building → Floor → Room → Desk/Cabinet → Binder → File → Document`) with strict type-containment rules, persistent AI personnel management, and a bootable Debian VM.*
 
 [![CI](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml/badge.svg)](https://github.com/gitmuhammedalbayrak/distRA/actions/workflows/ci.yml)
 [![License: MIT](https://github.com/gitmuhammedalbayrak/distRA/blob/main/LICENSE)](LICENSE)
@@ -21,12 +21,13 @@
 
 Traditional operating systems force everything into a single recursive abstraction: **infinite nested directories**. That blurs ownership, separates *sessions* from *workspaces*, and turns human + AI agent collaboration into folder chaos.
 
-**distRA** replaces nested directories with a **typed, non-recursive spatial hierarchy** modeled after physical reality:
+**distRA** builds a **spatial digital twin of organizations and IT governance**, replacing nested directories with a **typed, non-recursive hierarchy** modeled after physical reality:
 
 - **Nothing can ever contain itself** — no folder inside a folder, no file inside a file, no room inside a room, no desk inside a desk.
 - **Every session is a Room (`oda`)** — humans and AI agents enter a room, drop their own **Desk (`masa`)**, collaborate on a shared room board, and leave **Documents (`evrak`)** on desks or inside binders.
+- **Persistent AI Personnel & Governance UI** — create AI staff members from the **Personnel & AI** tab, bind them to local Ollama models (`qwen2.5:1.5b` / `qwen2.5:7b`) or MCP clients, and assign exact spatial permissions (`egemen`, `sahip`, `esya_sahibi`, `ziyaretci`) over countries, lands, buildings, floors, rooms, or individual desks.
 - **Flat physical storage** — underneath, `evrak_store/` is completely flat (`<id>.dat` blobs + SQLite WAL registry). Zero nested directories exist on disk.
-- **OS-level right-click contract** — `allowed_children_for` tells any shell or future desktop UI exactly what can be created in each space (inside a `saray` → only `kat`; inside an `oda` → `masa` or `dolap`; on a `masa` → `klasor`, `dosya`, or `evrak`).
+- **OS-level right-click contract** — `allowed_children_for` tells any shell or desktop UI exactly what can be created in each space, alongside object-level right-click editing (`Rename`, `Delete`, `Open`).
 
 ---
 
