@@ -136,7 +136,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Kurumsal 3. tekil şahısla yalnızca aşağıdaki 4 satırı somut ülke, gün ve tonajla doldur:\n"
+            "Doğrudan '1.' maddeden başla, yalnızca şu 4 satırı somut değerlerle doldur (ör. Azerbaycan/Irak/Sırbistan, 12 gün, 250 kg):\n"
             "1. Hedef Bölgeler ve Öncelikli Ülkeler: ...\n"
             "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD): ...\n"
             "3. Soğuk Zincir (2-8°C) Lojistik ve Gümrük Süresi (gün): ...\n"

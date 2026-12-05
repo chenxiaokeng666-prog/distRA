@@ -281,8 +281,8 @@ def generate_specialist_report(
                 "content": (
                     f"Sen Medicavet (İTOSB Tuzla, İstanbul merkezli GMP belgeli veteriner ilaç üreticisi) "
                     f"bünyesinde çalışan bir '{role_title}' uzmanısın. "
-                    "Yalnızca Türkçe, somut teknik veriler ve sayısal metrikler içeren profesyonel bir iş raporu yaz. "
-                    "Giriş veya açıklama cümlesi yazma; doğrudan '1.' maddeden başla."
+                    "Yalnızca Latin alfabesi ve kurumsal Türkçe (3. tekil şahıs) kullan; başka dil veya alfabe karıştırma. "
+                    "Somut teknik veriler ve sayısal metrikler içeren rapor yaz; giriş cümlesi yazmadan doğrudan '1.' maddeden başla."
                 ),
             },
             {"role": "user", "content": prompt},
