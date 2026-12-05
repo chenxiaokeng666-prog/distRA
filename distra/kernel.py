@@ -353,6 +353,56 @@ class DistraKernel:
         )
         main_masa = self.get_child_by_name(oda_node.id, "main", NodeType.MASA)
         assert main_masa is not None
+
+        # Seed welcoming onboarding items on the sovereign's main desk if empty.
+        if not self.list_children(main_masa.id):
+            self.write_evrak(
+                main_masa.id,
+                "distRA-Nedir.txt",
+                (
+                    "distRA'ya Hoş Geldiniz!\n\n"
+                    "Şu an ülkenin egemeninin sarayındaki ana odanın baş masasının (MASA'NIN ÜSTÜ) üzerindesiniz.\n"
+                    "Bu işletim sisteminde klasör içinde klasör yoktur:\n"
+                    "- Ülke -> Arazi (Disk) -> Beylik (Root) -> Saray / Bina (User)\n"
+                    "- Kat (Çalışma Alanı) -> Oda (Oturum) -> Masa & Dolap -> Klasör -> Dosya -> Evrak\n\n"
+                    "Soldaki mimari haritadan binalar, katlar ve odalar arasında gezinebilir;\n"
+                    "masadaki 'Sistem-Ayrintilari' mavi klasörünü açıp sistem belgelerini inceleyebilirsiniz."
+                ),
+                owner=egemen,
+            )
+            klasor = self.create_node(
+                NodeType.KLASOR, "Sistem-Ayrintilari", owner=egemen, parent_id=main_masa.id
+            )
+            d1 = self.create_node(
+                NodeType.DOSYA, "Mimari-ve-Kurallar", owner=egemen, parent_id=klasor.id
+            )
+            self.write_evrak(
+                d1.id,
+                "12-Katman-Kurallari.txt",
+                (
+                    "12 Katmanlı Mekânsal Ontoloji:\n"
+                    "1. Hiçbir nesne kendi türünden bir nesneyi içeremez.\n"
+                    "2. Bir beylikte en fazla 1 Saray olabilir; birden fazla Bina yapılabilir.\n"
+                    "3. Her oturum bir Odadır; boş, masalı veya dolaplı olabilir.\n"
+                    "4. Sağ-tık menüsü bulunduğunuz mekâna göre dinamik üretilir."
+                ),
+                owner=egemen,
+            )
+            d2 = self.create_node(
+                NodeType.DOSYA, "AI-Ajan-ve-Yetkiler", owner=egemen, parent_id=klasor.id
+            )
+            self.write_evrak(
+                d2.id,
+                "Ajan-Oturum-Rehberi.txt",
+                (
+                    "AI Ajan ve Yetki Yönetimi:\n"
+                    "- İnsanlar ve AI ajanlar aynı odaya katılıp kendi masalarını atabilir.\n"
+                    "- 'Personel & AI' sekmesinden kalıcı ajanlar tanımlayıp ülke/bina/oda yetkileri verebilirsiniz.\n"
+                    "- Yerel Ollama veya MCP (stdio) üzerinden ajanları doğrudan bağlayabilirsiniz."
+                ),
+                owner=egemen,
+            )
+
         return {
             "ulke": ulke_node,
             "arazi": arazi_node,

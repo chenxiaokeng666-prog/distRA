@@ -48,8 +48,17 @@ GUI_HTML = """<!DOCTYPE html>
     .crumb:hover { border-color: var(--accent); }
     .agent-btn { background: linear-gradient(135deg, #2563eb, #0d9488); color: #fff; border: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
     .agent-btn:hover { opacity: 0.92; }
-    main { flex: 1; display: grid; grid-template-columns: 1fr 330px; min-height: 0; }
-    .canvas { padding: 20px; overflow-y: auto; position: relative; }
+    main { flex: 1; display: grid; grid-template-columns: 240px 1fr 310px; min-height: 0; }
+    .arch-nav { background: #0f1520; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; }
+    .arch-group { margin-bottom: 12px; }
+    .arch-bldg { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .arch-floor { font-size: 11px; color: var(--muted); margin: 4px 0 2px 10px; }
+    .arch-room { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; color: var(--text); padding: 4px 8px 4px 18px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .arch-room:hover { background: var(--card); border-color: var(--border); }
+    .arch-room.active { background: rgba(94,234,212,0.12); border-color: rgba(94,234,212,0.4); color: var(--accent); }
+    .canvas { padding: 20px; overflow-y: auto; position: relative; background: radial-gradient(circle at top left, #172133, #0d121c 75%); }
+    .desk-surface { background: linear-gradient(145deg, #162030, #101724); border: 1px solid #2b3c57; border-radius: 14px; padding: 18px; min-height: 360px; box-shadow: inset 0 0 50px rgba(0,0,0,0.4); }
+    .desk-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; align-items: center; }
     .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
     .new-btn { background: rgba(94,234,212,0.12); color: var(--accent); border: 1px solid rgba(94,234,212,0.4); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
@@ -83,8 +92,15 @@ GUI_HTML = """<!DOCTYPE html>
     <div class="hint">Aktör: <strong id="actor-label"></strong></div>
   </header>
   <main>
+    <nav class="arch-nav" id="arch-nav">
+      <h3>Ülke &amp; Arazi</h3>
+      <div id="sovereignty-box" class="list-item" style="font-size:12px;"></div>
+      <h3 style="margin-top:12px;">Saray, Binalar &amp; Odalar</h3>
+      <div id="arch-tree"></div>
+    </nav>
     <div class="canvas" id="canvas">
       <div id="spaces-view">
+        <div class="desk-tabs" id="desk-tabs"></div>
         <div class="toolbar" id="toolbar"></div>
         <div id="agent-trace-box" style="display:none;background:#0e1726;border:1px solid #2563eb;border-radius:10px;padding:12px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -99,7 +115,9 @@ GUI_HTML = """<!DOCTYPE html>
           <input id="ollama-task" placeholder="Ollama ajanına anlık görev ver..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
           <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
         </div>
-        <div id="content"></div>
+        <div class="desk-surface">
+          <div id="content"></div>
+        </div>
       </div>
 
       <div id="staff-view" style="display:none;">
@@ -194,7 +212,7 @@ GUI_HTML = """<!DOCTYPE html>
       const rootBtn = document.createElement("button");
       rootBtn.className = "crumb";
       rootBtn.textContent = "/ (Ülkeler)";
-      rootBtn.onclick = () => load(null);
+      rootBtn.onclick = () => load("__root__");
       bc.appendChild(rootBtn);
       data.ancestors.forEach(a => {
         const b = document.createElement("button");
@@ -203,6 +221,60 @@ GUI_HTML = """<!DOCTYPE html>
         b.onclick = () => load(a.id);
         bc.appendChild(b);
       });
+
+      // Render architectural building/floor/room switcher (non-folder spatial navigation)
+      if (data.sovereignty) {
+        document.getElementById("sovereignty-box").innerHTML =
+          `<strong>${data.sovereignty.ulke}</strong> &bull; ${data.sovereignty.arazi}<br/><span class="hint">Beylik (Root): ${data.sovereignty.beylik}</span>`;
+      }
+      const archEl = document.getElementById("arch-tree");
+      if (data.world_map && archEl) {
+        archEl.innerHTML = "";
+        data.world_map.forEach(b => {
+          const grp = document.createElement("div");
+          grp.className = "arch-group";
+          const bTitle = document.createElement("div");
+          bTitle.className = "arch-bldg";
+          bTitle.textContent = `${b.node_type === "saray" ? "🏰" : "🏢"} ${b.name}`;
+          bTitle.onclick = () => load(b.id);
+          grp.appendChild(bTitle);
+          (b.floors || []).forEach(f => {
+            const fEl = document.createElement("div");
+            fEl.className = "arch-floor";
+            fEl.textContent = f.name;
+            grp.appendChild(fEl);
+            (f.rooms || []).forEach(r => {
+              const rBtn = document.createElement("button");
+              rBtn.className = "arch-room" + (data.active_oda && data.active_oda.id === r.id ? " active" : "");
+              rBtn.textContent = r.name;
+              rBtn.onclick = () => load(r.main_masa_id || r.id);
+              grp.appendChild(rBtn);
+            });
+          });
+          archEl.appendChild(grp);
+        });
+      }
+
+      // Render Desk & Cabinet tabs inside the current room
+      const dt = document.getElementById("desk-tabs");
+      if (dt) {
+        dt.innerHTML = "";
+        if (data.room_furniture && data.room_furniture.length) {
+          data.room_furniture.forEach(f => {
+            const btn = document.createElement("button");
+            btn.className = "crumb";
+            if (data.current && data.current.id === f.id) {
+              btn.style.borderColor = "var(--accent)";
+              btn.style.color = "var(--accent)";
+            }
+            btn.textContent = f.node_type === "masa" ? `Masa: ${f.name}` : `Dolap: ${f.name}`;
+            btn.onclick = () => load(f.id);
+            dt.appendChild(btn);
+          });
+        } else {
+          dt.innerHTML = `<span class="hint">Mekân görünümü</span>`;
+        }
+      }
 
       const tb = document.getElementById("toolbar");
       tb.innerHTML = "";
@@ -635,6 +707,54 @@ def run_demo_agent(kernel: DistraKernel, *, agent_name: str = "ajan-mimar") -> d
     }
 
 
+def _default_desk_id(kernel: DistraKernel) -> str | None:
+    """Resolve the sovereign's palace -> floor -> main room -> main desk as default desktop."""
+    for ulke in kernel.list_children(None, NodeType.ULKE):
+        for arazi in kernel.list_children(ulke.id, NodeType.ARAZI):
+            for beylik in kernel.list_children(arazi.id, NodeType.BEYLIK):
+                sarays = kernel.list_children(beylik.id, NodeType.SARAY)
+                if not sarays:
+                    continue
+                for kat in kernel.list_children(sarays[0].id, NodeType.KAT):
+                    for oda in kernel.list_children(kat.id, NodeType.ODA):
+                        masa = kernel.get_child_by_name(oda.id, "main", NodeType.MASA)
+                        if masa is not None:
+                            return masa.id
+                        return oda.id
+    return None
+
+
+def _build_world_map(kernel: DistraKernel) -> tuple[dict[str, str] | None, list[dict[str, Any]]]:
+    """Build architectural Building -> Floor -> Room map for the left navigator."""
+    countries = kernel.list_children(None, NodeType.ULKE)
+    if not countries:
+        return None, []
+    ulke = countries[0]
+    arazis = kernel.list_children(ulke.id, NodeType.ARAZI)
+    if not arazis:
+        return {"ulke": ulke.name, "arazi": "-", "beylik": "-"}, []
+    arazi = arazis[0]
+    beyliks = kernel.list_children(arazi.id, NodeType.BEYLIK)
+    if not beyliks:
+        return {"ulke": ulke.name, "arazi": arazi.name, "beylik": "-"}, []
+    beylik = beyliks[0]
+    sov = {"ulke": ulke.name, "arazi": arazi.name, "beylik": beylik.name}
+
+    buildings: list[dict[str, Any]] = []
+    for b in kernel.list_children(beylik.id):
+        if b.node_type not in (NodeType.SARAY, NodeType.BINA):
+            continue
+        floors: list[dict[str, Any]] = []
+        for f in kernel.list_children(b.id, NodeType.KAT):
+            rooms: list[dict[str, Any]] = []
+            for r in kernel.list_children(f.id, NodeType.ODA):
+                main_m = kernel.get_child_by_name(r.id, "main", NodeType.MASA)
+                rooms.append({"id": r.id, "name": r.name, "main_masa_id": main_m.id if main_m else None})
+            floors.append({"id": f.id, "name": f.name, "rooms": rooms})
+        buildings.append({"id": b.id, "name": b.name, "node_type": b.node_type.value, "floors": floors})
+    return sov, buildings
+
+
 def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
     class DistraGUIHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -668,11 +788,28 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     parsed = urllib.parse.urlparse(self.path)
                     qs = urllib.parse.parse_qs(parsed.query)
                     node_id = qs.get("node_id", [None])[0]
+                    if node_id == "__root__":
+                        node_id = None
+                    elif node_id is None:
+                        node_id = _default_desk_id(kernel)
                     current = kernel.get_node(node_id) if node_id else None
                     ancestors = [a.to_dict() for a in kernel.get_ancestors(node_id)] if node_id else []
                     children = [c.to_dict() for c in kernel.list_children(node_id)]
                     allowed = [t.value for t in kernel.allowed_children_for(node_id)]
                     audit = [e.to_dict() for e in kernel.list_audit_log(limit=12)]
+                    sovereignty, world_map = _build_world_map(kernel)
+
+                    active_oda = None
+                    room_furniture: list[dict[str, Any]] = []
+                    for a in ([current] if current else []) + (kernel.get_ancestors(node_id) if node_id else []):
+                        if a.node_type == NodeType.ODA:
+                            active_oda = a
+                            room_furniture = [
+                                c.to_dict()
+                                for c in kernel.list_children(a.id)
+                                if c.node_type in (NodeType.MASA, NodeType.DOLAP)
+                            ]
+                            break
 
                     evrak_content = None
                     sessions = None
@@ -680,9 +817,9 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     if current is not None:
                         if current.node_type == NodeType.EVRAK:
                             evrak_content = kernel.read_evrak(current.id)
-                        elif current.node_type == NodeType.ODA:
-                            sessions = [s.to_dict() for s in kernel.list_room_sessions(current.id)]
-                            board = [m.to_dict() for m in kernel.list_room_messages(current.id)]
+                        if active_oda is not None:
+                            sessions = [s.to_dict() for s in kernel.list_room_sessions(active_oda.id)]
+                            board = [m.to_dict() for m in kernel.list_room_messages(active_oda.id)]
 
                     self._send_json(
                         200,
@@ -695,6 +832,10 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                             "sessions": sessions,
                             "board": board,
                             "audit": audit,
+                            "sovereignty": sovereignty,
+                            "world_map": world_map,
+                            "active_oda": active_oda.to_dict() if active_oda else None,
+                            "room_furniture": room_furniture,
                         },
                     )
                 except (KernelError, OntologyError) as exc:

@@ -73,6 +73,16 @@ class TestDistraNetworkAndGUI(unittest.TestCase):
                 html = resp.read().decode("utf-8")
                 self.assertIn("distRA Spatial Desktop", html)
 
+            # Default GUI state (no node_id) must land directly on sovereign's main desk
+            # with distRA-Nedir.txt and Sistem-Ayrintilari binder
+            with urllib.request.urlopen(f"{base}/api/gui/state") as resp:
+                default_state = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(default_state["current"]["node_type"], "masa")
+                self.assertEqual(default_state["current"]["name"], "main")
+                child_names = {c["name"] for c in default_state["children"]}
+                self.assertIn("distRA-Nedir.txt", child_names)
+                self.assertIn("Sistem-Ayrintilari", child_names)
+
             # Query saray state -> allowed must be ["kat"]
             saray_id = self.tr_world["saray"].id
             with urllib.request.urlopen(f"{base}/api/gui/state?node_id={saray_id}") as resp:

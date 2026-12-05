@@ -205,12 +205,12 @@ class TestDistraKernel(unittest.TestCase):
             self.kernel.read_evrak(evrak.id), "Klasör içinde klasör olmaz!"
         )
 
-        # Disk üzerinde evrak_store içinde iç içe klasör olmamalı
+        # Disk üzerinde evrak_store içinde iç içe klasör olmamalı (3 başlangıç + 1 test = 4 düz dosya)
         evrak_store = self.root / "evrak_store"
         entries = list(evrak_store.iterdir())
-        self.assertEqual(len(entries), 1)
-        self.assertTrue(entries[0].is_file())
-        self.assertEqual(entries[0].name, f"{evrak.id}.dat")
+        self.assertEqual(len(entries), 4)
+        self.assertTrue(all(e.is_file() for e in entries))
+        self.assertIn(f"{evrak.id}.dat", {e.name for e in entries})
 
     def test_relocate_land_between_countries(self) -> None:
         arazi = self.world["arazi"]
