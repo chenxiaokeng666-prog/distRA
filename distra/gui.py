@@ -1843,6 +1843,18 @@ GUI_HTML = """<!DOCTYPE html>
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       };
       const onKeyUp = (e) => { keys[e.key.toLowerCase()] = false; };
+      let lastFreeX = null, lastFreeY = null;
+      function anyModalOpen() {
+        return (
+          infoModal.style.display === "block" ||
+          document.getElementById("twin3d-bag-modal").style.display === "block" ||
+          tpModal.style.display === "block" ||
+          decModal.style.display === "block" ||
+          compModal.style.display === "block" ||
+          deskModal.style.display === "block"
+        );
+      }
+      dom.addEventListener("mouseenter", () => { lastFreeX = null; lastFreeY = null; });
       const onMouseDown = (e) => { dragging = true; moved = false; px = e.clientX; py = e.clientY; };
       const onMouseUp = () => { dragging = false; };
       const onMouseMove = (e) => {
@@ -1855,13 +1867,27 @@ GUI_HTML = """<!DOCTYPE html>
           pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.002));
           return;
         }
-        if (!dragging) return;
-        moved = true;
-        const dx = Math.max(-45, Math.min(45, e.clientX - px));
-        const dy = Math.max(-45, Math.min(45, e.clientY - py));
-        yaw -= dx * 0.005;
-        pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.005));
-        px = e.clientX; py = e.clientY;
+        if (anyModalOpen()) { lastFreeX = null; lastFreeY = null; return; }
+        if (dragging) {
+          moved = true;
+          const dx = Math.max(-45, Math.min(45, e.clientX - px));
+          const dy = Math.max(-45, Math.min(45, e.clientY - py));
+          yaw -= dx * 0.005;
+          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.005));
+          px = e.clientX; py = e.clientY;
+          return;
+        }
+        // Free FPS look even if user walked with WASD before clicking/dragging
+        if (camMode === "fps" && e.target === dom) {
+          if (lastFreeX !== null && lastFreeY !== null) {
+            const dx = Math.max(-35, Math.min(35, e.clientX - lastFreeX));
+            const dy = Math.max(-35, Math.min(35, e.clientY - lastFreeY));
+            yaw -= dx * 0.003;
+            pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.003));
+          }
+          lastFreeX = e.clientX;
+          lastFreeY = e.clientY;
+        }
       };
       const onDblClick = () => {
         if (dom.requestPointerLock) dom.requestPointerLock();
