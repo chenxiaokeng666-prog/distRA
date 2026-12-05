@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>distRA: Mekânsal Ontoloji ve Yetki Sınırlandırılmış Çoklu-Ajan İşletim Katmanı</title>
-  <meta name="description" content="distRA Spatial OS teknik raporu: kendi kendini kapsamayan mekânsal ontoloji, iki kademeli yetki terminali ve termal yönetişimli yapay zekâ ajan mimarisi." />
+  <title>distRA: Mekânsal Ontolojiye Sahip Kiosk-Modlu Linux Dağıtımı ve Çoklu-Ajan Sistemi</title>
+  <meta name="description" content="distRA Linux Dağıtımı teknik raporu: kendi kendini kapsamayan mekânsal ontoloji, kiosk-modlu 3D/WebXR masaüstü, iki kademeli yetki terminali ve termal yönetişimli yapay zekâ ajan mimarisi." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
@@ -181,15 +181,16 @@
         <a href="#ontology">2. Ontoloji</a>
         <a href="#capability">3. Yetki Modeli</a>
         <a href="#agents">4. Ajanlar &amp; Termal</a>
-        <a href="#evaluation">5. Doğrulama</a>
+        <a href="#evaluation">5. Linux Distrosu</a>
+        <a href="#related">6. İlişkili Çalışmalar</a>
         <a href="ARCHITECTURE.tr.md">Tam Mimari</a>
       </nav>
     </div>
   </div>
 
   <main class="page">
-    <div class="paper-meta">Sistem Mimarisi Teknik Raporu &bull; Aralık 2026 &bull; Sürüm 0.2.0-alpha</div>
-    <h1>distRA: Kendi Kendini Kapsamayan Mekânsal Ontoloji ve Yetki Sınırlandırılmış Çoklu-Ajan İşletim Katmanı</h1>
+    <div class="paper-meta">Sistem Mimarisi ve Linux Dağıtımı Teknik Raporu &bull; Aralık 2026 &bull; Sürüm 0.2.0-alpha</div>
+    <h1>distRA: Kendi Kendini Kapsamayan Mekânsal Ontolojiye Sahip Kiosk-Modlu Linux Dağıtımı ve Çoklu-Ajan Sistemi</h1>
     <div class="authors">
       <strong>Muhammed Albayrak</strong> &middot; distRA Systems Project<br/>
       Depo: <a href="https://github.com/gitmuhammedalbayrak/distRA" target="_blank" rel="noopener">github.com/gitmuhammedalbayrak/distRA</a>
@@ -204,7 +205,7 @@
 
     <div class="abstract">
       <span class="abstract-label">Öz (Abstract)</span>
-      Geleneksel POSIX ve hiyerarşik dosya sistemleri, 1970'lerin teletayp soyutlamalarından miras kalan sınırsız iç içe dizin (<code>folder-in-folder</code>) yapısına dayanır. Bu soyutlama hem insan bilişi açısından mekânsal yönelim kaybına yol açmakta, hem de otonom yapay zekâ ajanları için sınırları belirsiz bir yetki ve bağlam alanı üretmektedir. Bu çalışmada <strong>distRA</strong> sunulmaktadır: (i) hiçbir varlığın kendi türünü kapsayamadığı katı 10 katmanlı bir <em>mekânsal ontoloji</em>, (ii) fiziksel konumla belirlenen iki kademeli bir <em>yetki ve terminal modeli</em> (<code>Saray</code> içi tam Linux çekirdeği vs. çalışma odası içi kısıtlı mekânsal kabuk) ve (iii) donanım sıcaklık eşiklerini kapalı döngüde gözeten <em>temsili çoklu-ajan yürütme katmanı</em>. Sistem sıfır dış bağımlılıklı Python çekirdeği, WebXR/Three.js 3D arayüzü, MCP sunucusu ve önyüklenebilir Linux ISO dağıtımı olarak doğrulanmıştır.
+      Geleneksel POSIX ve hiyerarşik dosya sistemleri, 1970'lerin teletayp soyutlamalarından miras kalan sınırsız iç içe dizin (<code>folder-in-folder</code>) yapısına dayanır. Bu soyutlama hem insan bilişi açısından mekânsal yönelim kaybına yol açmakta, hem de otonom yapay zekâ ajanları için sınırları belirsiz bir yetki ve bağlam alanı üretmektedir. Bu çalışmada, doğrudan kiosk-modlu 3D/WebXR mekânsal kabuğa önyüklenen bağımsız bir <strong>Linux dağıtımı</strong> olan <strong>distRA</strong> sunulmaktadır: (i) hiçbir varlığın kendi türünü kapsayamadığı katı 10 katmanlı bir <em>mekânsal ontoloji</em>, (ii) fiziksel konumla belirlenen iki kademeli bir <em>yetki ve terminal modeli</em> (<code>Saray</code> içi tam Linux kabuğu vs. çalışma odası içi kısıtlı mekânsal kabuk) ve (iii) donanım sıcaklık eşiklerini kapalı döngüde gözeten <em>temsili çoklu-ajan yürütme katmanı</em>. Sistem; önyüklenebilir canlı Linux ISO imajı (<code>distra-os.iso</code>), Fedora tabanlı QEMU/Boxes ve Podman görüntüleri, sıfır dış bağımlılıklı Python çekirdeği ve MCP sunucusu olarak doğrulanmıştır.
     </div>
 
     <h2 id="motivation">1. Giriş ve Epistemolojik Motivasyon</h2>
@@ -287,9 +288,9 @@
       Yerel çıkarım (inference) iş yükleri dizüstü donanımlarda hızla termal daralmaya yol açar. <code>distra/thermals.py</code> modülü, her ajan adımından önce ve sonra <code>sysfs</code> / <code>hwmon</code> sensörlerinden GPU ve CPU sıcaklıklarını örnekler (varsayılan eşikler: GPU &lt; 72°C, CPU &lt; 78°C). Eşik aşıldığında boru hattı otomatik soğuma penceresine girer.
     </p>
 
-    <h2 id="evaluation">5. Sistem Mimarisi, Doğrulama ve Tekrarlanabilirlik</h2>
+    <h2 id="evaluation">5. Linux Dağıtımı, Sistem Mimarisi ve Doğrulama</h2>
     <p>
-      Çekirdek sistem sıfır dış Python bağımlılığıyla çalışır; ağ federasyonu (<code>distra-net</code>) ülkeler arası evrak aktarımını sağlar ve yerleşik JSON-RPC <strong>MCP</strong> sunucusu harici araçların aynı ontoloji kurallarıyla odaya/masaya erişmesine olanak tanır.
+      distRA yalnızca masaüstü üstünde çalışan bir uygulama değil; Linux çekirdeği üzerinde doğrudan tam ekran <strong>kiosk-modlu</strong> mekânsal kabuğa önyüklenen (<code>distro/</code>) bağımsız bir <strong>Linux dağıtımıdır</strong>. Çekirdek katmanı sıfır dış Python bağımlılığıyla çalışır; ağ federasyonu (<code>distra-net</code>) ülkeler arası evrak aktarımını sağlar ve yerleşik JSON-RPC <strong>MCP</strong> sunucusu harici araçların aynı ontoloji kurallarıyla odaya/masaya erişmesine olanak tanır.
     </p>
 
 <pre># 1. Kaynak koddan deterministik test paketini çalıştırma (16 birim testi)
@@ -305,6 +306,42 @@ python3 -m unittest discover -s tests -v
       Sürekli bütünleşme katmanı (<code>.github/workflows/build-distro.yml</code>), her ana dal güncellemesinde birim testlerini çalıştırır ve önyüklenebilir Linux canlı ISO imajını (<code>distra-os.iso</code>) üretir. İlk dağıtım yapısı <a href="https://github.com/gitmuhammedalbayrak/distRA/releases/tag/v0.2.0-alpha" target="_blank" rel="noopener">v0.2.0-alpha</a> sürümünde yayınlanmıştır.
     </p>
 
+    <h2 id="related">6. İlişkili Çalışmalar ve Konumlandırma</h2>
+    <p>
+      distRA üç ayrı araştırma hattının kesişiminde yer alır: (a) 3D/mekânsal pencere yöneticileri, (b) ajan odaklı işletim sistemleri ve (c) kiosk-modlu Linux dağıtımları.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Sistem / Proje</th>
+          <th>Temel Yaklaşım</th>
+          <th>distRA'dan Farkı</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Project Looking Glass / BumpTop</strong></td>
+          <td>Klasik 2D pencereleri veya dosyaları 3D uzaya/fizik masasına taşır.</td>
+          <td>Altta geleneksel iç içe POSIX/NTFS klasörlerini korur; çoklu-ajan yürütme veya ontolojik kapsama sınırı yoktur.</td>
+        </tr>
+        <tr>
+          <td><strong>Croquet OS (Alan Kay vd.)</strong></td>
+          <td>Masaüstü metaforunu terk edip eşler arası (P2P) paylaşımlı 3D dünya kurar.</td>
+          <td>Eşzamanlı iş birliğine odaklanır; Linux dağıtımı, iki kademeli yetki terminali ve LLM ajan yönetişimi içermez.</td>
+        </tr>
+        <tr>
+          <td><strong>SimulaVR</strong></td>
+          <td>Godot ve wlroots üzerinde çalışan Linux VR pencere yöneticisidir.</td>
+          <td>Mevcut X11/Wayland pencerelerini VR'a yansıtır; kendi dosya sistemi ontolojisi veya gömülü ajan katmanı tanımlamaz.</td>
+        </tr>
+        <tr>
+          <td><strong>AIOS (Rutgers) &amp; AI-Native Distrolar</strong></td>
+          <td>LLM zamanlaması, bellek yönetimi veya ön-yüklü CLI ajanları sunan Linux dağıtımları (ör. Omarchy, Gnoppix AI).</td>
+          <td>Klasik terminal ve POSIX dizin ağacı üzerinde çalışırlar; ajanları ve insanları aynı 3D mekânsal odalarda buluşturmazlar.</td>
+        </tr>
+      </tbody>
+    </table>
+
     <h2>Kaynakça ve Ek Dokümanlar</h2>
     <ol class="refs">
       <li><a href="ARCHITECTURE.tr.md">distRA Mekânsal Mimari ve Ontoloji Spesifikasyonu (Türkçe)</a> — Düğüm tipleri, ACL kuralları ve disk düzeni.</li>
@@ -312,6 +349,8 @@ python3 -m unittest discover -s tests -v
       <li><a href="PROMPT_ENGINEERING.md">Yerel Küçük Modellerde Bağlam ve Format Mühendisliği</a> — 3B parametre sınıfı modeller için gözlemler.</li>
       <li>Pike, R., Presotto, D., et al. <em>Plan 9 from Bell Labs</em> (1995) — Süreç başına ad uzayları ve kaynakların dosya olarak temsili.</li>
       <li>Klein, G., et al. <em>seL4: Formal Verification of an OS Kernel</em> (2009) — Yetenek (capability) temelli erişim kontrolü.</li>
+      <li>Smith, D. A., Kay, A., et al. <em>Croquet — A Collaboration System Architecture</em> (2003) — Paylaşımlı mekânsal çalışma uzayları.</li>
+      <li>Mei, K., et al. <em>AIOS: LLM Agent Operating System</em> (Rutgers, 2024) — Büyük dil modeli ajanları için çekirdek zamanlama soyutlamaları.</li>
     </ol>
 
     <footer>
