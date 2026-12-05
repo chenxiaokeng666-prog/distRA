@@ -56,7 +56,7 @@ if command -v startx >/dev/null 2>&1 && command -v chromium >/dev/null 2>&1; the
     cat <<'XINIT' >/root/.xinitrc
 #!/bin/sh
 openbox &
-exec chromium --no-sandbox --kiosk --start-maximized --enable-webgl --ignore-gpu-blocklist --use-gl=angle --use-angle=swiftshader --disable-dev-shm-usage --no-first-run http://127.0.0.1:8484/
+exec chromium --no-sandbox --kiosk --start-maximized --enable-webgl --ignore-gpu-blocklist --use-gl=angle --use-angle=swiftshader --disable-dev-shm-usage --no-first-run "http://127.0.0.1:8484/?mode=3d"
 XINIT
     chmod +x /root/.xinitrc
     HOME=/root startx /root/.xinitrc -- :0 vt1 >/tmp/xorg.log 2>&1 || true

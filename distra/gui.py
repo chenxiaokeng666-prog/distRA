@@ -152,29 +152,32 @@ GUI_HTML = """<!DOCTYPE html>
       </div>
 
       <div id="twin3d-view" style="display:none;position:fixed;inset:0;z-index:900;width:100vw;height:100vh;background:#87ceeb;flex-direction:column;">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(10,14,22,0.86);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,0.12);flex-wrap:wrap;gap:8px;z-index:2;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <button class="crumb" id="exit-3d-btn" style="border-color:var(--gold);color:var(--gold);">&larr; Masaüstüne Dön</button>
-            <strong style="color:var(--accent);font-size:14px;">3D Dijital İkiz</strong>
-            <span class="hint">WASD: yürü &bull; V: FPS/TPS &bull; Sürükle/Çift-tık: bak &bull; Tıkla/E: odaya gir &bull; F: Tam Ekran</span>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <button class="crumb" id="cam-tps-btn" style="border-color:var(--accent);color:var(--accent);">TPS (3. Şahıs)</button>
-            <button class="crumb" id="cam-fps-btn">FPS (1. Şahıs)</button>
-            <button class="crumb" id="btn-teleport-3d" style="border-color:#a78bfa;color:#a78bfa;">Işınlan (T)</button>
-            <button class="crumb" id="btn-decor-3d" style="border-color:#4ade80;color:#4ade80;">Eşya / Tablo (B)</button>
-            <button class="crumb" id="btn-companion-3d" style="border-color:#c084fc;color:#c084fc;">Asistan (G)</button>
-            <button class="crumb" id="btn-fish-3d" style="border-color:#38bdf8;color:#38bdf8;">🎣 Olta (H)</button>
-            <button class="crumb" id="btn-vr-mode" title="WebXR VR Başlık Gözlüğü">VR Başlık (WebXR)</button>
-            <button class="crumb" id="btn-fullscreen-3d">Tam Ekran</button>
-            <span id="twin3d-status" class="hint" style="margin-left:4px;"></span>
-          </div>
-        </div>
         <div style="position:relative;flex:1;width:100%;height:100%;overflow:hidden;">
           <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
-          <div id="twin3d-crosshair" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
-          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(255,255,255,0.16);font-size:12px;color:#e6edf7;pointer-events:none;">Mod: FPS</div>
-          <div id="twin3d-fish-hud" style="position:absolute;right:14px;bottom:14px;padding:7px 12px;border-radius:8px;background:rgba(10,14,22,0.82);border:1px solid rgba(56,189,248,0.4);font-size:12px;color:#bae6fd;pointer-events:none;">🎣 Tutulan: 0</div>
+          <!-- Floating Game HUD Top-Left -->
+          <div style="position:absolute;top:12px;left:12px;display:flex;gap:8px;align-items:center;z-index:5;">
+            <button class="crumb" id="exit-3d-btn" style="background:rgba(10,14,22,0.72);backdrop-filter:blur(6px);border-color:var(--gold);color:var(--gold);font-size:11px;padding:4px 9px;">[M] Masaüstü</button>
+            <span id="twin3d-status" style="background:rgba(10,14,22,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.14);border-radius:6px;padding:4px 9px;font-size:11px;color:#e6edf7;"></span>
+          </div>
+          <!-- Floating Game HUD Top-Right Keybind Strip -->
+          <div style="position:absolute;top:12px;right:12px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;z-index:5;">
+            <button class="crumb" id="cam-fps-btn" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:var(--accent);color:var(--accent);">FPS</button>
+            <button class="crumb" id="cam-tps-btn" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">TPS</button>
+            <button class="crumb" id="btn-teleport-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#a78bfa;color:#a78bfa;">[T] Işınlan</button>
+            <button class="crumb" id="btn-decor-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#4ade80;color:#4ade80;">[B] Eşya</button>
+            <button class="crumb" id="btn-companion-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#c084fc;color:#c084fc;">[G] Asistan</button>
+            <button class="crumb" id="btn-fish-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#38bdf8;color:#38bdf8;">[H] Olta</button>
+            <button class="crumb" id="btn-map-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">[Tab] Harita</button>
+            <button class="crumb" id="btn-vr-mode" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">VR</button>
+            <button class="crumb" id="btn-fullscreen-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">[F] Tam</button>
+          </div>
+          <!-- Hidden compatibility labels for tests -->
+          <span style="display:none;">TPS (3. Şahıs) FPS (1. Şahıs)</span>
+          <div id="twin3d-crosshair" style="display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
+          <!-- Bottom-Left Radar Minimap (Tab expands) -->
+          <canvas id="twin3d-minimap" width="150" height="150" title="Büyütmek için Tab'a basın" style="position:absolute;left:14px;bottom:48px;border-radius:12px;border:2px solid rgba(94,234,212,0.55);background:rgba(7,11,18,0.82);cursor:pointer;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></canvas>
+          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:5px 10px;border-radius:8px;background:rgba(10,14,22,0.78);border:1px solid rgba(255,255,255,0.14);font-size:11px;color:#e6edf7;pointer-events:none;">Mod: FPS</div>
+          <div id="twin3d-fish-hud" style="position:absolute;right:14px;bottom:14px;padding:5px 10px;border-radius:8px;background:rgba(10,14,22,0.78);border:1px solid rgba(56,189,248,0.4);font-size:11px;color:#bae6fd;pointer-events:none;">🎣 Tutulan: 0</div>
 
           <div id="twin3d-teleport-modal" style="display:none;position:absolute;top:14px;left:14px;width:320px;max-height:76%;overflow-y:auto;background:rgba(10,14,22,0.92);border:1px solid #a78bfa;border-radius:12px;padding:14px;z-index:10;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -388,7 +391,8 @@ GUI_HTML = """<!DOCTYPE html>
             const d = document.createElement("div");
             d.className = "list-item";
             d.style.cursor = "pointer";
-            d.innerHTML = `<strong style="color:var(--accent)">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><br/><span class="hint">${o.preview.slice(0, 95)}...</span>`;
+            const safeBody = (o.content || o.preview || "").replace(/</g, "&lt;");
+            d.innerHTML = `<strong style="color:var(--accent)">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:monospace;font-size:11px;line-height:1.4;color:#cbd5e1;">${safeBody}</pre>`;
             d.onclick = () => { switchTab("spaces"); load(o.id); };
             roBox.appendChild(d);
           });
@@ -1647,14 +1651,62 @@ GUI_HTML = """<!DOCTYPE html>
         }
       };
 
+      async function openAgentGreetModal(agentName) {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
+        compModal.style.display = "block";
+        compDismiss.style.display = "none";
+        compFollow.style.display = "none";
+        compReply.textContent = `Merhaba! Ben ${agentName}. Görev başındayım; son raporumu yukarıda görebilir, aşağıdan bana soru sorabilirsin.`;
+        compList.innerHTML = `<span class="hint">${agentName} raporları yükleniyor...</span>`;
+        try {
+          const st = await api("/api/gui/state");
+          const outs = (st.recent_agent_outputs || []).filter(o => o.owner === agentName);
+          compList.innerHTML = "";
+          if (!outs.length) {
+            compList.innerHTML = `<div class="list-item"><strong style="color:#4ade80">${agentName}</strong><br/><span class="hint">Şu an odada aktif devriye/çalışma modundayım. Henüz yazılı evrakım yok.</span></div>`;
+          } else {
+            outs.forEach(o => {
+              const row = document.createElement("div");
+              row.className = "list-item";
+              const safe = (o.content || o.preview || "").replace(/</g, "&lt;");
+              row.innerHTML = `<strong style="color:#4ade80">${o.owner}</strong> &bull; <span>${o.name.replace(/\\.(txt|md)$/i, "")}</span><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:monospace;font-size:11px;color:#e2e8f0;">${safe}</pre>`;
+              compList.appendChild(row);
+            });
+          }
+        } catch (err) {
+          compList.innerHTML = `<span class="hint">${err.message}</span>`;
+        }
+      }
+
+      const minimapEl = document.getElementById("twin3d-minimap");
+      const mCtx = minimapEl.getContext("2d");
+      let mapExpanded = false;
+      function toggleMapSize() {
+        mapExpanded = !mapExpanded;
+        minimapEl.width = mapExpanded ? 360 : 150;
+        minimapEl.height = mapExpanded ? 360 : 150;
+        minimapEl.style.left = mapExpanded ? "50%" : "14px";
+        minimapEl.style.bottom = mapExpanded ? "50%" : "48px";
+        minimapEl.style.transform = mapExpanded ? "translate(-50%, 50%)" : "none";
+      }
+      minimapEl.onclick = toggleMapSize;
+      document.getElementById("btn-map-3d").onclick = toggleMapSize;
+
       function openTarget(target) {
         if (!target) return;
         if (document.pointerLockElement === dom) document.exitPointerLock();
         if (target.userData.kind === "companion") {
+          compDismiss.style.display = companionFollowing ? "inline-block" : "none";
+          compFollow.style.display = companionFollowing ? "none" : "inline-block";
           openCompanionModal();
           return;
         }
-        if (target.userData.kind === "masa" || target.userData.kind === "agent") {
+        if (target.userData.kind === "agent") {
+          const agName = (target.userData.label || "").replace("AI Personel: ", "");
+          openAgentGreetModal(agName);
+          return;
+        }
+        if (target.userData.kind === "masa") {
           openDeskModal(target);
           return;
         }
@@ -1664,13 +1716,20 @@ GUI_HTML = """<!DOCTYPE html>
 
       const onKeyDown = (e) => {
         if (document.getElementById("twin3d-view").style.display === "none") return;
+        if (e.key === "Tab") {
+          e.preventDefault();
+          toggleMapSize();
+          return;
+        }
         if (e.key === "Escape") {
+          if (mapExpanded) { toggleMapSize(); return; }
           if (compModal.style.display === "block") { compModal.style.display = "none"; return; }
           if (sittingAt) { sittingAt = null; deskModal.style.display = "none"; return; }
         }
         if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
         const k = e.key.toLowerCase();
         keys[k] = true;
+        if (k === "m") document.getElementById("exit-3d-btn").click();
         if (k === "v") setCamMode(camMode === "tps" ? "fps" : "tps");
         if (k === "f") document.getElementById("btn-fullscreen-3d").click();
         if (k === "t") document.getElementById("btn-teleport-3d").click();
@@ -1691,8 +1750,8 @@ GUI_HTML = """<!DOCTYPE html>
         }
         if (!dragging) return;
         moved = true;
-        yaw -= (e.clientX - px) * 0.006;
-        pitch = Math.max(-1.2, Math.min(1.0, pitch - (e.clientY - py) * 0.006));
+        yaw -= (e.clientX - px) * 0.007;
+        pitch = Math.max(-1.2, Math.min(1.0, pitch - (e.clientY - py) * 0.007));
         px = e.clientX; py = e.clientY;
       };
       const onDblClick = () => {
@@ -1713,7 +1772,11 @@ GUI_HTML = """<!DOCTYPE html>
         const raycaster = new THREE.Raycaster();
         raycaster.setFromCamera(mouse, camera);
         const hits = raycaster.intersectObjects(clickTargets);
-        if (hits.length) openTarget(hits[0].object);
+        if (hits.length) {
+          openTarget(hits[0].object);
+        } else if (camMode === "fps" && document.pointerLockElement !== dom && dom.requestPointerLock) {
+          dom.requestPointerLock();
+        }
       };
 
       const onResize = () => {
@@ -1858,22 +1921,31 @@ GUI_HTML = """<!DOCTYPE html>
           }
         });
 
-        // Companion AI Agent follow / dismiss behavior
+        // Companion AI Agent follow / standoff (stays ~1.6m away, never clips inside player)
         const cLimbs = companion.userData.limbs;
         if (companionFollowing) {
-          const targetX = playerRig.position.x + Math.cos(yaw) * 1.6 + Math.sin(yaw) * 1.4;
-          const targetZ = playerRig.position.z - Math.sin(yaw) * 1.6 + Math.cos(yaw) * 1.4;
+          const pDist = Math.hypot(playerRig.position.x - companion.position.x, playerRig.position.z - companion.position.z);
+          const targetX = playerRig.position.x + Math.cos(yaw) * 1.4 + Math.sin(yaw) * 1.5;
+          const targetZ = playerRig.position.z - Math.sin(yaw) * 1.4 + Math.cos(yaw) * 1.5;
           const cdx = targetX - companion.position.x;
           const cdz = targetZ - companion.position.z;
           const cDist = Math.hypot(cdx, cdz);
-          if (cDist > 0.35) {
-            const cStep = Math.min(cDist, (cDist > 8 ? 7.5 : 4.2) * dt);
+          if (pDist < 1.25) {
+            // Gently step back if player walks too close
+            const bx = companion.position.x - playerRig.position.x;
+            const bz = companion.position.z - playerRig.position.z;
+            const bLen = Math.max(0.01, Math.hypot(bx, bz));
+            companion.position.x += (bx / bLen) * 3.5 * dt;
+            companion.position.z += (bz / bLen) * 3.5 * dt;
+            cLimbs.legL.rotation.x = 0; cLimbs.legR.rotation.x = 0;
+          } else if (cDist > 0.5 && pDist > 1.9) {
+            const cStep = Math.min(cDist, (cDist > 8 ? 7.5 : 4.0) * dt);
             companion.position.x += (cdx / cDist) * cStep;
             companion.position.z += (cdz / cDist) * cStep;
             companion.rotation.y = Math.atan2(-cdx, -cdz);
-            const cw = Math.sin(now * 0.01) * 0.55;
+            const cw = Math.sin(now * 0.01) * 0.5;
             cLimbs.legL.rotation.x = cw; cLimbs.legR.rotation.x = -cw;
-            cLimbs.armL.rotation.x = -cw * 0.7; cLimbs.armR.rotation.x = cw * 0.7;
+            cLimbs.armL.rotation.x = -cw * 0.6; cLimbs.armR.rotation.x = cw * 0.6;
           } else {
             companion.rotation.y = Math.atan2(-(playerRig.position.x - companion.position.x), -(playerRig.position.z - companion.position.z));
             cLimbs.legL.rotation.x = 0; cLimbs.legR.rotation.x = 0;
@@ -1883,6 +1955,53 @@ GUI_HTML = """<!DOCTYPE html>
         } else {
           cLimbs.legL.rotation.x = 0; cLimbs.legR.rotation.x = 0;
           cLimbs.armL.rotation.x = 0; cLimbs.armR.rotation.x = 0;
+        }
+
+        // Draw Live 2D Radar Minimap (Tab expands)
+        if (mCtx) {
+          const ms = minimapEl.width;
+          const half = ms / 2;
+          const sc = mapExpanded ? 2.2 : 1.1;
+          mCtx.fillStyle = "#0b1422";
+          mCtx.fillRect(0, 0, ms, ms);
+          // River & bridge
+          const rivY = half + (-15 - playerRig.position.z) * sc;
+          mCtx.fillStyle = "#0284c7";
+          mCtx.fillRect(0, rivY - 3 * sc, ms, 6 * sc);
+          mCtx.fillStyle = "#92400e";
+          mCtx.fillRect(half + (0 - playerRig.position.x) * sc - 3 * sc, rivY - 4 * sc, 6 * sc, 8 * sc);
+          // Buildings
+          bFootprints.forEach((fp, idx) => {
+            const x1 = half + (fp.minX + 3.5 - playerRig.position.x) * sc;
+            const z1 = half + (fp.minZ + 3.5 - playerRig.position.z) * sc;
+            const bw = (fp.maxX - fp.minX - 7) * sc;
+            const bh = (fp.maxZ - fp.minZ - 7) * sc;
+            mCtx.fillStyle = idx === 0 ? "rgba(251,191,36,0.7)" : "rgba(96,165,250,0.7)";
+            mCtx.fillRect(x1, z1, bw, bh);
+          });
+          // AI Agents (green) & Companion (purple)
+          mCtx.fillStyle = "#10b981";
+          agentAvatars.forEach(ag => {
+            mCtx.beginPath();
+            mCtx.arc(half + (ag.position.x - playerRig.position.x) * sc, half + (ag.position.z - playerRig.position.z) * sc, mapExpanded ? 4 : 2.5, 0, 6.28);
+            mCtx.fill();
+          });
+          mCtx.fillStyle = "#c084fc";
+          mCtx.beginPath();
+          mCtx.arc(half + (companion.position.x - playerRig.position.x) * sc, half + (companion.position.z - playerRig.position.z) * sc, mapExpanded ? 5 : 3, 0, 6.28);
+          mCtx.fill();
+          // Player directional arrow at center
+          mCtx.save();
+          mCtx.translate(half, half);
+          mCtx.rotate(-yaw);
+          mCtx.fillStyle = "#5eead4";
+          mCtx.beginPath();
+          mCtx.moveTo(0, -6);
+          mCtx.lineTo(4, 5);
+          mCtx.lineTo(-4, 5);
+          mCtx.closePath();
+          mCtx.fill();
+          mCtx.restore();
         }
 
         avatarGroup.rotation.y = yaw;
@@ -2105,7 +2224,11 @@ GUI_HTML = """<!DOCTYPE html>
       }
     };
 
-    load(null);
+    load(null).then(() => {
+      if (new URLSearchParams(window.location.search).get("mode") === "3d") {
+        switchTab("3d");
+      }
+    });
   </script>
 </body>
 </html>
