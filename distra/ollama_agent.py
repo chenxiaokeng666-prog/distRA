@@ -109,23 +109,40 @@ class OllamaError(RuntimeError):
     """Raised when Ollama is unreachable or returns an invalid response."""
 
 
+def _compact_tree(kernel: DistraKernel, parent_id: str | None = None, prefix: str = "") -> list[str]:
+    lines: list[str] = []
+    for child in kernel.list_children(parent_id):
+        path = f"{prefix}/{child.name}"
+        lines.append(f"{path} [{child.node_type.value}]")
+        lines.extend(_compact_tree(kernel, child.id, path))
+    return lines
+
+
 def run_ollama_agent(
     kernel: DistraKernel,
     *,
     task: str,
     model: str = "qwen2.5:7b",
     actor: str = "ollama-ajan",
+    current_path: str = "/",
     ollama_url: str = "http://127.0.0.1:11434",
-    max_steps: int = 8,
+    max_steps: int = 12,
 ) -> dict[str, Any]:
     """Run a multi-step Ollama LLM agent inside `kernel` and return its step trace."""
     mcp = DistraMCPServer(kernel)
     endpoint = f"{ollama_url.rstrip('/')}/api/chat"
+    tree_snapshot = "\n".join(_compact_tree(kernel)[:60]) or "(empty world)"
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": f"Aktör adın: {actor}\nGörev: {task}\nÖnce '/' yolunu listeleyerek başla.",
+            "content": (
+                f"Aktör adın: {actor}\n"
+                f"Bulunduğun konum: {current_path}\n"
+                f"Mevcut mekânsal harita:\n{tree_snapshot}\n\n"
+                f"Görev: {task}\n"
+                "Doğrudan haritadaki tam oda yolunu (`oda_path`) kullanarak işlemi yap."
+            ),
         },
     ]
     trace: list[dict[str, Any]] = []
@@ -144,9 +161,9 @@ def run_ollama_agent(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=60.0) as resp:
+            with urllib.request.urlopen(req, timeout=180.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             raise OllamaError(
                 f"Ollama sunucusuna ulaşılamadı ({ollama_url}): {exc}. "
                 "Ollama'nın kurulu ve çalışır olduğundan emin olun (`ollama serve`)."

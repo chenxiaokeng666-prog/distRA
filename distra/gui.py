@@ -376,7 +376,7 @@ GUI_HTML = """<!DOCTYPE html>
         const res = await api("/api/gui/run-ollama", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model, task })
+          body: JSON.stringify({ model, task, current_node_id: state.current_id })
         });
         const box = document.getElementById("agent-trace-box");
         const stepsEl = document.getElementById("agent-trace-steps");
@@ -587,11 +587,14 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     self._send_json(200, res)
                     return
                 if self.path == "/api/gui/run-ollama":
+                    cur_id = data.get("current_node_id")
+                    cur_path = kernel.format_path(cur_id) if cur_id else "/"
                     res = run_ollama_agent(
                         kernel,
                         task=data["task"],
                         model=data.get("model", "qwen2.5:7b"),
                         actor=data.get("actor", "ollama-ajan"),
+                        current_path=cur_path,
                     )
                     self._send_json(200, res)
                     return
