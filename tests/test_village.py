@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from distra.gui import _build_world_map
 from distra.kernel import DistraKernel
 from distra.village import (
     add_room_decor,
@@ -30,6 +31,16 @@ class TestVillageAndProviders(unittest.TestCase):
         res = ensure_tech_village(self.kernel)
         self.assertTrue(res["created"])
         self.assertEqual(res["lands"], ["ar-ge-koyu", "uretim-vadisi"])
+
+        _, world_map = _build_world_map(self.kernel)
+        all_agents = [
+            ag["actor"]
+            for b in world_map
+            for fl in b["floors"]
+            for rm in fl["rooms"]
+            for ag in rm["agents"]
+        ]
+        self.assertIn("ajan-veri", all_agents)
 
         outputs = collect_recent_agent_outputs(self.kernel)
         owners = {o["owner"] for o in outputs}

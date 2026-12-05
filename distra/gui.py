@@ -1737,7 +1737,7 @@ def _build_world_map(kernel: DistraKernel) -> tuple[dict[str, str] | None, list[
                         masas = [{"id": c.id, "name": c.name} for c in children if c.node_type == NodeType.MASA]
                         dolaps = [{"id": c.id, "name": c.name} for c in children if c.node_type == NodeType.DOLAP]
                         agents = [
-                            {"actor": s.actor, "role": s.role.value, "masa_id": s.masa_id}
+                            {"actor": s.actor, "actor_kind": s.actor_kind, "masa_id": s.masa_id}
                             for s in kernel.list_room_sessions(r.id)
                             if s.actor != ulke.owner
                         ]
