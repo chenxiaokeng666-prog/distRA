@@ -14,6 +14,7 @@ from typing import Any
 from .gui import DistraGUIServer
 from .kernel import DistraKernel, KernelError, Node
 from .mcp_server import DistraMCPServer
+from .medicavet_team import run_medicavet_department
 from .network import DistraNetClient, DistraNetServer, NetworkError
 from .ollama_agent import OllamaError, run_ollama_agent
 from .ontology import NodeType, OntologyError, Role
@@ -570,6 +571,12 @@ def build_parser() -> argparse.ArgumentParser:
     ag_p.add_argument("--model", default="qwen2.5:7b")
     ag_p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
 
+    # medicavet-run (4-person sequential department)
+    mv_p = sub.add_parser("medicavet-run", help="4 kişilik Medicavet departmanını sırayla (düşük ısı) çalıştır")
+    mv_p.add_argument("--model", default="qwen2.5:7b")
+    mv_p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    mv_p.add_argument("--cooldown", type=float, default=2.0, help="Ajanlar arası soğuma süresi (sn)")
+
     parser.add_argument("--strict", action="store_true", help="Zorunlu yetki kontrolünü (ACL) etkinleştir")
 
     return parser
@@ -817,6 +824,23 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"[{step['step']}] {step['tool']} -> ok={step['ok']}")
                     else:
                         print(f"\n[Ajan Yanıtı]\n{step['content']}")
+            return 0
+
+        if args.command == "medicavet-run":
+            results = run_medicavet_department(
+                kernel,
+                model=args.model,
+                ollama_url=args.ollama_url,
+                cooldown_seconds=args.cooldown,
+            )
+            if args.json:
+                _print_json(results)
+            else:
+                for r in results:
+                    print(f"=== {r['title']} ({r['actor']}) ===")
+                    print(f"Evrak: {r['evrak_path']}")
+                    print(r["content"] or "(evrak oluşturulamadı)")
+                    print()
             return 0
 
     except (KernelError, OntologyError, NetworkError, OllamaError) as exc:

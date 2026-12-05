@@ -18,8 +18,7 @@ from .ontology import OntologyError
 
 SYSTEM_PROMPT = """You are an autonomous AI agent working inside distRA, a spatial OS with NO nested folders.
 Hierarchy: ulke -> arazi -> beylik -> saray/bina -> kat -> oda (session) -> masa/dolap -> klasor -> dosya -> evrak.
-Use the provided distRA tools to inspect locations, join a room, drop a desk if needed, organize files/documents, and post your completion summary on the room board.
-Keep actions concise and finish once the user's task is complete."""
+CRITICAL: NEVER explain or simulate steps in plain text. ALWAYS invoke the provided function tools (`distra_create`, `distra_join_room`, `distra_write_evrak`, `distra_post_board`, etc.) to actually perform the work."""
 
 OLLAMA_TOOLS = [
     {
@@ -102,6 +101,42 @@ OLLAMA_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_read_evrak",
+            "description": "Read the text content of an existing Evrak.",
+            "parameters": {
+                "type": "object",
+                "properties": {"evrak_path": {"type": "string"}},
+                "required": ["evrak_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_read_board",
+            "description": "Read notes and tasks from a room's shared board.",
+            "parameters": {
+                "type": "object",
+                "properties": {"oda_path": {"type": "string"}},
+                "required": ["oda_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_who",
+            "description": "List active humans and AI agents in a room.",
+            "parameters": {
+                "type": "object",
+                "properties": {"oda_path": {"type": "string"}},
+                "required": ["oda_path"],
+            },
+        },
+    },
 ]
 
 
@@ -131,7 +166,7 @@ def run_ollama_agent(
     """Run a multi-step Ollama LLM agent inside `kernel` and return its step trace."""
     mcp = DistraMCPServer(kernel)
     endpoint = f"{ollama_url.rstrip('/')}/api/chat"
-    tree_snapshot = "\n".join(_compact_tree(kernel)[:60]) or "(empty world)"
+    tree_snapshot = "\n".join(_compact_tree(kernel)[:30]) or "(empty world)"
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
@@ -153,7 +188,8 @@ def run_ollama_agent(
             "messages": messages,
             "tools": OLLAMA_TOOLS,
             "stream": False,
-            "options": {"num_ctx": 2048, "temperature": 0.1},
+            "keep_alive": "2m",
+            "options": {"num_ctx": 4096, "temperature": 0.1},
         }
         req = urllib.request.Request(
             endpoint,
@@ -175,6 +211,14 @@ def run_ollama_agent(
         tool_calls = msg.get("tool_calls") or []
 
         if not tool_calls:
+            if step == 1 and not trace:
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Metinle açıklama yapma; şimdi hemen araçları (function/tool calls) çağırarak görevi gerçekleştir.",
+                    }
+                )
+                continue
             final_text = msg.get("content", "")
             trace.append({"step": step, "type": "final", "content": final_text})
             return {"actor": actor, "model": model, "trace": trace, "final": final_text}
