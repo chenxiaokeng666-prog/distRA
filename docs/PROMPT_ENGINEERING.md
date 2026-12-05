@@ -51,3 +51,4 @@ Continuous local AI workflows must protect laptop/desktop GPUs from sustained he
 - **Cycle 7 (T+50m):** Embedded explicit **GMP pharmaceutical acceptance ranges** (`+10..+20 Pa`, `< 5 ppm`, `>= %95`, `< %2 O2`, `18-25°C`) into the 4-line scaffolds so `qwen2.5:3b` produces scientifically valid, domain-accurate manufacturing metrics.
 - **Cycle 8 (T+60m):** Replaced range-only hints in `ajan-kkl` and `ajan-uretim-arge` with single-point format examples (`ör. %99.4`, `ör. pH 6.8, Berrak`, `ör. 1.8 bar, 3.5 L/dk`) after observing 3B models occasionally outputting relative deltas (`+2%`).
 - **Cycle 9 (T+70m):** Applied the same single-point format examples (`ör. +16 Pa`, `ör. 2.1 ppm`) to `ajan-kg` so lines 1 and 3 are never left blank.
+- **Cycle 10 (T+80m):** Specified `Pozitif Basınç Farkı` for `ajan-kg` and replaced `(ekstra açıklama yazma)` in `ajan-kkl` with a positive stop cue (`4. satırdan sonra dur`) to eliminate trailing meta-notes.

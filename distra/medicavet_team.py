@@ -92,7 +92,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
             "Doğrudan '1.' maddeden başla, her satırı somut değerle doldur (ör. +16 Pa, Lot #H-412, 2.1 ppm, Onaylı):\n"
-            "1. Temiz Oda & Basınç Farkı (Pa): ...\n"
+            "1. Temiz Oda Pozitif Basınç Farkı (ör. +16 Pa): ...\n"
             "2. Hammadde Lot İzlenebilirliği (Lot No): ...\n"
             "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (ppm): ...\n"
             "4. Parti Serbest Bırakma Ön Kararı: ..."
@@ -106,7 +106,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Aşağıdaki 4 satırı belirtilen biçimde gerçek ölçüm değerleriyle doldur (ekstra açıklama yazma):\n"
+            "Yalnızca aşağıdaki 4 satırı belirtilen biçimde doldur ve 4. satırdan sonra dur:\n"
             "1. HPLC Etken Madde Saflık Oranı (ör. %99.4): ...\n"
             "2. Çözelti pH ve Berraklık Testi (ör. pH 6.8, Berrak): ...\n"
             "3. Mikrobiyolojik Sterilite & Endotoksin (ör. Steril, <0.15 EU/mL): ...\n"
