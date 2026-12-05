@@ -13,9 +13,11 @@ turns so local GPU/CPU hardware stays cool during continuous operation.
 from __future__ import annotations
 
 import glob
+import json
 import subprocess
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .kernel import DistraKernel
@@ -169,6 +171,17 @@ def ensure_medicavet_building(kernel: DistraKernel, *, owner: str = "fedg") -> d
     return paths
 
 
+def _load_private_context() -> dict[str, Any]:
+    """Load optional gitignored company/product knowledge base from medicavet_private/."""
+    kb_file = Path(__file__).resolve().parent.parent / "medicavet_private" / "medicavet_context.json"
+    if not kb_file.exists():
+        return {}
+    try:
+        return json.loads(kb_file.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def run_medicavet_department(
     kernel: DistraKernel,
     *,
@@ -178,6 +191,7 @@ def run_medicavet_department(
 ) -> list[dict[str, Any]]:
     """Run all 4 Medicavet specialists sequentially with thermal cooldown."""
     room_paths = ensure_medicavet_building(kernel)
+    private_ctx = _load_private_context()
     results: list[dict[str, Any]] = []
     prev_brief = "Parti MV-2026-041 işleme alındı."
 
@@ -197,6 +211,18 @@ def run_medicavet_department(
             evrak_name=role.evrak_name,
             prev_brief=prev_brief,
         )
+        if private_ctx:
+            extra = []
+            if private_ctx.get("products_sample"):
+                extra.append(f"Ürünler: {private_ctx['products_sample'][:280]}")
+            if role.actor in ("ajan-kg", "ajan-kkl") and private_ctx.get("lab_brief"):
+                extra.append(f"Lab/Kalite: {private_ctx['lab_brief'][:260]}")
+            elif role.actor == "ajan-ihracat" and private_ctx.get("export_brief"):
+                extra.append(f"İhracat: {private_ctx['export_brief'][:260]}")
+            elif private_ctx.get("company_brief"):
+                extra.append(f"Kurumsal: {private_ctx['company_brief'][:260]}")
+            if extra:
+                task = "Gerçek Şirket Bağlamı:\n" + "\n".join(extra) + "\n\n" + task
         thermals_before = wait_for_thermal_cooldown()
         report_text = generate_specialist_report(
             role_title=role.title,
