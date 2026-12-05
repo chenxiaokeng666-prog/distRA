@@ -2411,7 +2411,8 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
             return json.loads(raw.decode("utf-8"))
 
         def do_GET(self) -> None:  # noqa: N802
-            if self.path == "/" or self.path == "/index.html":
+            req_path = urllib.parse.urlparse(self.path).path
+            if req_path == "/" or req_path == "/index.html":
                 body = GUI_HTML.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -2420,7 +2421,7 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(body)
                 return
 
-            if self.path == "/three.min.js":
+            if req_path == "/three.min.js":
                 from pathlib import Path
                 js_path = Path(__file__).resolve().parent / "three.min.js"
                 if js_path.exists():
