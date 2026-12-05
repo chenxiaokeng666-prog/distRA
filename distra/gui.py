@@ -1747,14 +1747,20 @@ GUI_HTML = """<!DOCTYPE html>
       const onMouseUp = () => { dragging = false; };
       const onMouseMove = (e) => {
         if (document.pointerLockElement === dom) {
-          yaw -= e.movementX * 0.003;
-          pitch = Math.max(-1.2, Math.min(1.0, pitch - e.movementY * 0.003));
+          // Filter QEMU/Boxes usb-tablet absolute-warp spikes & clamp per-frame delta
+          if (Math.abs(e.movementX) > 220 || Math.abs(e.movementY) > 220) return;
+          const dx = Math.max(-35, Math.min(35, e.movementX));
+          const dy = Math.max(-35, Math.min(35, e.movementY));
+          yaw -= dx * 0.002;
+          pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.002));
           return;
         }
         if (!dragging) return;
         moved = true;
-        yaw -= (e.clientX - px) * 0.007;
-        pitch = Math.max(-1.2, Math.min(1.0, pitch - (e.clientY - py) * 0.007));
+        const dx = Math.max(-45, Math.min(45, e.clientX - px));
+        const dy = Math.max(-45, Math.min(45, e.clientY - py));
+        yaw -= dx * 0.005;
+        pitch = Math.max(-1.2, Math.min(1.0, pitch - dy * 0.005));
         px = e.clientX; py = e.clientY;
       };
       const onDblClick = () => {
