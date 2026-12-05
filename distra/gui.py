@@ -154,30 +154,71 @@ GUI_HTML = """<!DOCTYPE html>
       <div id="twin3d-view" style="display:none;position:fixed;inset:0;z-index:900;width:100vw;height:100vh;background:#87ceeb;flex-direction:column;">
         <div style="position:relative;flex:1;width:100%;height:100%;overflow:hidden;">
           <div id="twin3d-canvas" style="width:100%;height:100%;"></div>
-          <!-- Floating Game HUD Top-Left -->
-          <div style="position:absolute;top:12px;left:12px;display:flex;gap:8px;align-items:center;z-index:5;">
-            <button class="crumb" id="exit-3d-btn" style="background:rgba(10,14,22,0.72);backdrop-filter:blur(6px);border-color:var(--gold);color:var(--gold);font-size:11px;padding:4px 9px;">[M] Masaüstü</button>
-            <span id="twin3d-status" style="background:rgba(10,14,22,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.14);border-radius:6px;padding:4px 9px;font-size:11px;color:#e6edf7;"></span>
+          <!-- Minimal Game HUD: only (i) Info button top-right & hidden exit-3d-btn for Esc/M -->
+          <button id="exit-3d-btn" style="display:none;"></button>
+          <span id="twin3d-status" style="display:none;"></span>
+          <button id="btn-info-3d" title="Kontroller &amp; Kısayollar (I)" style="position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:rgba(10,14,22,0.72);backdrop-filter:blur(6px);border:1px solid rgba(94,234,212,0.6);color:var(--accent);font-weight:800;font-size:15px;font-family:serif;cursor:pointer;z-index:8;display:flex;align-items:center;justify-content:center;">i</button>
+
+          <!-- Info / Shortcuts Popover (opens on clicking 'i' or pressing I) -->
+          <div id="twin3d-info-modal" style="display:none;position:absolute;top:56px;right:14px;width:300px;background:rgba(10,14,22,0.92);backdrop-filter:blur(8px);border:1px solid var(--accent);border-radius:12px;padding:14px;z-index:12;box-shadow:0 16px 40px rgba(0,0,0,0.7);font-size:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="color:var(--accent);">Oyun Kontrolleri &amp; Kısayollar</strong>
+              <button class="crumb" id="close-info-3d" style="font-size:11px;padding:2px 7px;">Kapat</button>
+            </div>
+            <div class="hint" style="line-height:1.6;margin-bottom:10px;">
+              <code>WASD</code> Yürü &bull; <code>Space</code> Zıpla / Olta Barı<br/>
+              <code>E</code> Etkileşim (Otur / Selam Ver)<br/>
+              <code>V</code> FPS / TPS &bull; <code>Tab</code> Büyük Harita<br/>
+              <code>T</code> Işınlan &bull; <code>B</code> Eşya &amp; Tablo<br/>
+              <code>G</code> Asistan &bull; <code>H</code> Olta &bull; <code>C</code> Çanta<br/>
+              <code>M</code> Masaüstüne Dön &bull; <code>F</code> Tam Ekran
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="crumb" id="cam-fps-btn" style="font-size:11px;border-color:var(--accent);color:var(--accent);">FPS</button>
+              <button class="crumb" id="cam-tps-btn" style="font-size:11px;">TPS</button>
+              <button class="crumb" id="btn-teleport-3d" style="font-size:11px;">Işınlan</button>
+              <button class="crumb" id="btn-decor-3d" style="font-size:11px;">Eşya</button>
+              <button class="crumb" id="btn-companion-3d" style="font-size:11px;">Asistan</button>
+              <button class="crumb" id="btn-fish-3d" style="font-size:11px;">Olta</button>
+              <button class="crumb" id="btn-bag-3d" style="font-size:11px;">Çanta</button>
+              <button class="crumb" id="btn-map-3d" style="font-size:11px;">Harita</button>
+              <button class="crumb" id="btn-vr-mode" style="font-size:11px;">VR</button>
+              <button class="crumb" id="btn-fullscreen-3d" style="font-size:11px;">Tam Ekran</button>
+              <button class="crumb" id="btn-desktop-3d" style="font-size:11px;border-color:var(--gold);color:var(--gold);">Masaüstü (M)</button>
+            </div>
           </div>
-          <!-- Floating Game HUD Top-Right Keybind Strip -->
-          <div style="position:absolute;top:12px;right:12px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;z-index:5;">
-            <button class="crumb" id="cam-fps-btn" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:var(--accent);color:var(--accent);">FPS</button>
-            <button class="crumb" id="cam-tps-btn" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">TPS</button>
-            <button class="crumb" id="btn-teleport-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#a78bfa;color:#a78bfa;">[T] Işınlan</button>
-            <button class="crumb" id="btn-decor-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#4ade80;color:#4ade80;">[B] Eşya</button>
-            <button class="crumb" id="btn-companion-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#c084fc;color:#c084fc;">[G] Asistan</button>
-            <button class="crumb" id="btn-fish-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;border-color:#38bdf8;color:#38bdf8;">[H] Olta</button>
-            <button class="crumb" id="btn-map-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">[Tab] Harita</button>
-            <button class="crumb" id="btn-vr-mode" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">VR</button>
-            <button class="crumb" id="btn-fullscreen-3d" style="background:rgba(10,14,22,0.72);font-size:11px;padding:4px 8px;">[F] Tam</button>
-          </div>
+
           <!-- Hidden compatibility labels for tests -->
           <span style="display:none;">TPS (3. Şahıs) FPS (1. Şahıs)</span>
           <div id="twin3d-crosshair" style="display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;pointer-events:none;color:#ffffff;font-weight:700;font-size:18px;text-align:center;line-height:16px;text-shadow:0 0 6px #000;">+</div>
           <!-- Bottom-Left Radar Minimap (Tab expands) -->
-          <canvas id="twin3d-minimap" width="150" height="150" title="Büyütmek için Tab'a basın" style="position:absolute;left:14px;bottom:48px;border-radius:12px;border:2px solid rgba(94,234,212,0.55);background:rgba(7,11,18,0.82);cursor:pointer;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></canvas>
-          <div id="twin3d-hud" style="position:absolute;left:14px;bottom:14px;padding:5px 10px;border-radius:8px;background:rgba(10,14,22,0.78);border:1px solid rgba(255,255,255,0.14);font-size:11px;color:#e6edf7;pointer-events:none;">Mod: FPS</div>
-          <div id="twin3d-fish-hud" style="position:absolute;right:14px;bottom:14px;padding:5px 10px;border-radius:8px;background:rgba(10,14,22,0.78);border:1px solid rgba(56,189,248,0.4);font-size:11px;color:#bae6fd;pointer-events:none;">🎣 Tutulan: 0</div>
+          <canvas id="twin3d-minimap" width="150" height="150" title="Büyütmek için Tab'a basın" style="position:absolute;left:14px;bottom:14px;border-radius:12px;border:2px solid rgba(94,234,212,0.45);background:rgba(7,11,18,0.78);cursor:pointer;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,0.45);"></canvas>
+          <!-- Contextual prompt (only visible when aiming at a target or on bridge) -->
+          <div id="twin3d-hud" style="display:none;position:absolute;left:50%;bottom:24px;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(10,14,22,0.82);border:1px solid rgba(94,234,212,0.45);font-size:12px;color:#e6edf7;pointer-events:none;z-index:7;"></div>
+          <div id="twin3d-fish-hud" style="position:absolute;right:14px;bottom:14px;padding:6px 12px;border-radius:8px;background:rgba(10,14,22,0.72);border:1px solid rgba(56,189,248,0.35);font-size:12px;color:#bae6fd;cursor:pointer;z-index:7;">🎣 Çanta [C] (0)</div>
+
+          <!-- Stardew Valley-style Fishing Mini-Game Bar -->
+          <div id="twin3d-fish-game" style="display:none;position:absolute;right:68px;top:50%;transform:translateY(-50%);background:rgba(12,18,30,0.92);border:2px solid #38bdf8;border-radius:12px;padding:10px;z-index:14;box-shadow:0 16px 40px rgba(0,0,0,0.7);">
+            <div style="font-size:11px;color:#bae6fd;text-align:center;margin-bottom:6px;font-weight:700;">[Space / Tıkla] Tut!</div>
+            <div style="display:flex;gap:8px;align-items:flex-end;height:220px;">
+              <div id="fg-track" style="position:relative;width:28px;height:220px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;">
+                <div id="fg-bar" style="position:absolute;left:2px;width:22px;height:56px;background:rgba(74,222,128,0.65);border:1px solid #4ade80;border-radius:4px;"></div>
+                <div id="fg-fish" style="position:absolute;left:4px;width:18px;height:18px;font-size:15px;line-height:18px;text-align:center;">🐟</div>
+              </div>
+              <div style="position:relative;width:10px;height:220px;background:#1e293b;border-radius:4px;overflow:hidden;">
+                <div id="fg-prog" style="position:absolute;bottom:0;left:0;width:100%;height:35%;background:linear-gradient(to top, #f59e0b, #4ade80);"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backpack / Çanta Modal (C key) -->
+          <div id="twin3d-bag-modal" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);max-height:76%;overflow-y:auto;background:rgba(12,17,27,0.95);border:2px solid #38bdf8;border-radius:14px;padding:16px;z-index:15;box-shadow:0 24px 60px rgba(0,0,0,0.8);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="color:#38bdf8;font-size:15px;">🎒 Çantam (Tutulan Balıklar)</strong>
+              <button class="crumb" id="close-bag-3d">Kapat (Esc)</button>
+            </div>
+            <div id="bag-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
 
           <div id="twin3d-teleport-modal" style="display:none;position:absolute;top:14px;left:14px;width:320px;max-height:76%;overflow-y:auto;background:rgba(10,14,22,0.92);border:1px solid #a78bfa;border-radius:12px;padding:14px;z-index:10;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -930,56 +971,102 @@ GUI_HTML = """<!DOCTYPE html>
         fishList.push(fg);
       }
 
+      // Visible 3D Fishing Rod attached to FPS Camera + Live Fishing Line + Stardew Mini-Game
       const rodGroup = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-      pole.rotation.x = -Math.PI / 3;
-      pole.position.set(0.35, 1.35, -1.1);
-      rodGroup.add(pole);
+      const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x3b2314 }));
+      handleMesh.rotation.x = Math.PI / 2.6;
+      const poleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 1.45, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+      poleMesh.rotation.x = Math.PI / 2.6;
+      poleMesh.position.set(0, 0.25, -0.68);
+      const rodTip = new THREE.Object3D();
+      rodTip.position.set(0, 0.48, -1.32);
+      rodGroup.add(handleMesh, poleMesh, rodTip);
+      rodGroup.position.set(0.38, -0.28, -0.35);
       rodGroup.visible = false;
-      playerRig.add(rodGroup);
+      camera.add(rodGroup);
 
-      const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.4 }));
+      const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.45 }));
       bobber.visible = false;
       scene.add(bobber);
 
-      let fishState = "idle"; // "idle" | "cast" | "bite"
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0 }));
+      fishLine.visible = false;
+      scene.add(fishLine);
+
+      let fishState = "idle"; // "idle" | "cast" | "reel"
       let fishTimer = 0;
-      let fishCount = 0;
-      let lastCatch = "";
+      const caughtBag = [];
       const fishHud = document.getElementById("twin3d-fish-hud");
+      const fishGameBox = document.getElementById("twin3d-fish-game");
+      const fgBarEl = document.getElementById("fg-bar");
+      const fgFishEl = document.getElementById("fg-fish");
+      const fgProgEl = document.getElementById("fg-prog");
+      let fgBarY = 40, fgBarVel = 0, fgFishY = 100, fgFishTarget = 120, fgFishTimer = 0, fgProg = 35;
+      let currentFishSpec = null;
+
       const FISH_SPECIES = [
-        ["Alabalık", 1.2], ["Dere Sazanı", 2.4], ["Gümüş Levrek", 1.8], ["Yayın Balığı", 3.6], ["Altın Balık (Nadir!)", 0.9]
+        ["Alabalık", 1.2, 1.0], ["Dere Sazanı", 2.4, 1.15], ["Gümüş Levrek", 1.8, 1.25], ["Yayın Balığı", 3.6, 1.35], ["Altın Balık (Nadir!)", 0.9, 1.6]
       ];
+      function updateFishHud() {
+        if (!caughtBag.length) { fishHud.textContent = "🎒 Çanta [C] (0)"; return; }
+        const last = caughtBag[caughtBag.length - 1];
+        fishHud.textContent = `🐟 ${last.name} (${last.kg} kg) | Çanta [C] (${caughtBag.length})`;
+      }
+      function renderBagModal() {
+        const list = document.getElementById("bag-list");
+        list.innerHTML = "";
+        if (!caughtBag.length) {
+          list.innerHTML = `<div class="hint">Çantan boş! Köprüye çıkıp [H] ile balık tutabilirsin.</div>`;
+          return;
+        }
+        const totalKg = caughtBag.reduce((s, f) => s + parseFloat(f.kg), 0).toFixed(1);
+        const hdr = document.createElement("div");
+        hdr.className = "hint";
+        hdr.textContent = `Toplam ${caughtBag.length} balık • ${totalKg} kg`;
+        list.appendChild(hdr);
+        caughtBag.slice().reverse().forEach(f => {
+          const d = document.createElement("div");
+          d.className = "list-item";
+          d.innerHTML = `<strong style="color:#38bdf8">🐟 ${f.name}</strong> &bull; <span>${f.kg} kg</span> <span class="hint" style="float:right;">${f.time}</span>`;
+          list.appendChild(d);
+        });
+      }
+      function stopFishing() {
+        fishState = "idle";
+        rodGroup.visible = false;
+        bobber.visible = false;
+        fishLine.visible = false;
+        fishGameBox.style.display = "none";
+      }
       function toggleFishing() {
         const nearRiver = Math.abs(playerRig.position.z + 15) < 6.5;
         if (fishState === "idle") {
           if (!nearRiver) {
-            fishHud.textContent = "🎣 Dereye / Köprüye yaklaşın (Z ≈ -15)!";
+            fishHud.textContent = "🎣 Köprüye / Dereye yaklaş (Z ≈ -15)!";
             return;
           }
           fishState = "cast";
-          fishTimer = 1.8 + Math.random() * 2.2;
+          fishTimer = 1.6 + Math.random() * 2.0;
           rodGroup.visible = true;
           bobber.visible = true;
+          fishLine.visible = true;
           bobber.position.set(playerRig.position.x + (playerRig.position.x >= 0 ? 3.8 : -3.8), 0.08, -15 + (Math.random() - 0.5) * 2.2);
-          fishHud.textContent = "🎣 Olta atıldı... Balık bekleniyor!";
+          fishHud.textContent = "🎣 Olta atıldı... Bekleniyor";
         } else if (fishState === "cast") {
-          fishState = "idle";
-          rodGroup.visible = false;
-          bobber.visible = false;
-          fishHud.textContent = `🎣 Tutulan: ${fishCount}${lastCatch ? " | Son: " + lastCatch : ""}`;
-        } else if (fishState === "bite") {
-          const sp = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
-          const kg = (sp[1] + Math.random() * 1.1).toFixed(1);
-          fishCount += 1;
-          lastCatch = `${sp[0]} (${kg} kg)`;
-          fishState = "idle";
-          rodGroup.visible = false;
-          bobber.visible = false;
-          fishHud.textContent = `🎉 Yakaladın: ${lastCatch}! (Toplam: ${fishCount})`;
+          stopFishing();
+          updateFishHud();
         }
       }
-      document.getElementById("btn-fish-3d").onclick = toggleFishing;
+      document.getElementById("btn-fish-3d").onclick = () => { document.getElementById("twin3d-info-modal").style.display = "none"; toggleFishing(); };
+      fishHud.onclick = () => {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
+        renderBagModal();
+        const bm = document.getElementById("twin3d-bag-modal");
+        bm.style.display = bm.style.display === "block" ? "none" : "block";
+      };
+      document.getElementById("btn-bag-3d").onclick = () => { document.getElementById("twin3d-info-modal").style.display = "none"; fishHud.click(); };
+      document.getElementById("close-bag-3d").onclick = () => { document.getElementById("twin3d-bag-modal").style.display = "none"; };
 
       const plaza = new THREE.Mesh(
         new THREE.BoxGeometry(Math.max(26, map.length * 14), 0.06, 20),
@@ -1637,24 +1724,32 @@ GUI_HTML = """<!DOCTYPE html>
         if (compModal.style.display === "block") compModal.style.display = "none";
         else openCompanionModal();
       };
+      let activeChatAgent = "Asistan Ajan";
+      const infoModal = document.getElementById("twin3d-info-modal");
+      document.getElementById("btn-info-3d").onclick = () => {
+        if (document.pointerLockElement === dom) document.exitPointerLock();
+        infoModal.style.display = infoModal.style.display === "block" ? "none" : "block";
+      };
+      document.getElementById("close-info-3d").onclick = () => { infoModal.style.display = "none"; };
+      document.getElementById("btn-desktop-3d").onclick = () => { infoModal.style.display = "none"; document.getElementById("exit-3d-btn").click(); };
+
       document.getElementById("comp-ask-btn").onclick = async () => {
-        const q = document.getElementById("comp-ask-input").value.trim() || "Tüm ajanların son durumunu 3 maddede özetle.";
-        compReply.textContent = "Asistan düşünüyor...";
+        const q = document.getElementById("comp-ask-input").value.trim() || "Diğer ajanlar şu an ne iş yapıyor?";
+        compReply.textContent = "Yanıt hazırlanıyor...";
         try {
-          const st = await api("/api/gui/state");
-          const summary = (st.recent_agent_outputs || []).slice(0, 5).map(o => `${o.owner} (${o.name}): ${o.preview}`).join("\\n");
-          const res = await api("/api/gui/run-ollama", {
+          const res = await api("/api/gui/agent-chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ task: `Kullanıcı sorusu: ${q}\\n\\nSon ajan raporları:\\n${summary}` })
+            body: JSON.stringify({ agent: activeChatAgent, question: q })
           });
-          compReply.textContent = res.final || summary || "Rapor hazır.";
+          compReply.textContent = res.reply || "Rapor hazır.";
         } catch (err) {
-          compReply.textContent = "Özet: " + (err.message || "Yanıt alınamadı.");
+          compReply.textContent = "Hata: " + (err.message || "Yanıt alınamadı.");
         }
       };
 
       async function openAgentGreetModal(agentName) {
+        activeChatAgent = agentName;
         if (document.pointerLockElement === dom) document.exitPointerLock();
         compModal.style.display = "block";
         compDismiss.style.display = "none";
@@ -1699,6 +1794,7 @@ GUI_HTML = """<!DOCTYPE html>
         if (!target) return;
         if (document.pointerLockElement === dom) document.exitPointerLock();
         if (target.userData.kind === "companion") {
+          activeChatAgent = "Asistan Ajan";
           compDismiss.style.display = companionFollowing ? "inline-block" : "none";
           compFollow.style.display = companionFollowing ? "none" : "inline-block";
           openCompanionModal();
@@ -1725,6 +1821,8 @@ GUI_HTML = """<!DOCTYPE html>
           return;
         }
         if (e.key === "Escape") {
+          if (infoModal.style.display === "block") { infoModal.style.display = "none"; return; }
+          if (document.getElementById("twin3d-bag-modal").style.display === "block") { document.getElementById("twin3d-bag-modal").style.display = "none"; return; }
           if (mapExpanded) { toggleMapSize(); return; }
           if (compModal.style.display === "block") { compModal.style.display = "none"; return; }
           if (sittingAt) { sittingAt = null; deskModal.style.display = "none"; return; }
@@ -1732,6 +1830,8 @@ GUI_HTML = """<!DOCTYPE html>
         if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
         const k = e.key.toLowerCase();
         keys[k] = true;
+        if (k === "i") document.getElementById("btn-info-3d").click();
+        if (k === "c") fishHud.click();
         if (k === "m") document.getElementById("exit-3d-btn").click();
         if (k === "v") setCamMode(camMode === "tps" ? "fps" : "tps");
         if (k === "f") document.getElementById("btn-fullscreen-3d").click();
@@ -2031,42 +2131,79 @@ GUI_HTML = """<!DOCTYPE html>
           }
         }
 
-        // Swimming river fish & fishing bobber state
+        // Swimming river fish, 3D fishing line & Stardew Valley catching mini-game
         fishList.forEach(fg => {
           fg.position.x += fg.userData.dir * fg.userData.speed * dt;
           if (fg.position.x > 22) { fg.userData.dir = -1; fg.rotation.y = Math.PI; }
           if (fg.position.x < -22) { fg.userData.dir = 1; fg.rotation.y = 0; }
           fg.userData.tail.rotation.y = Math.sin(now * 0.015 + fg.userData.phase) * 0.4;
         });
+        if (fishLine.visible) {
+          const tipWorld = new THREE.Vector3();
+          rodTip.getWorldPosition(tipWorld);
+          const posAttr = fishLine.geometry.attributes.position;
+          posAttr.setXYZ(0, tipWorld.x, tipWorld.y, tipWorld.z);
+          posAttr.setXYZ(1, bobber.position.x, bobber.position.y, bobber.position.z);
+          posAttr.needsUpdate = true;
+        }
         if (fishState === "cast") {
           fishTimer -= dt;
           bobber.position.y = 0.08 + Math.sin(now * 0.004) * 0.03;
           if (fishTimer <= 0) {
-            fishState = "bite";
-            fishTimer = 3.0;
-            fishHud.textContent = "🔥 BALIK VURDU! [H] ile Çek!";
+            fishState = "reel";
+            currentFishSpec = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+            fgBarY = 30; fgBarVel = 0; fgFishY = 90; fgFishTarget = 120; fgFishTimer = 0.6; fgProg = 35;
+            fishGameBox.style.display = "block";
+            fishHud.textContent = "🔥 BALIK VURDU! [Space / Tıkla] ile yeşil barda tut!";
           }
-        } else if (fishState === "bite") {
-          fishTimer -= dt;
+        } else if (fishState === "reel") {
           bobber.position.y = 0.03 + Math.sin(now * 0.035) * 0.12;
-          if (fishTimer <= 0) {
-            fishState = "idle";
-            rodGroup.visible = false;
-            bobber.visible = false;
-            fishHud.textContent = `Balık kaçtı! Tutulan: ${fishCount}`;
+          // Green catch bar physics (hold Space or Mouse button to rise)
+          if (keys[" "] || dragging) fgBarVel += 640 * dt;
+          else fgBarVel -= 480 * dt;
+          fgBarVel = Math.max(-280, Math.min(280, fgBarVel));
+          fgBarY += fgBarVel * dt;
+          if (fgBarY < 0) { fgBarY = 0; fgBarVel = 0; }
+          if (fgBarY > 164) { fgBarY = 164; fgBarVel = 0; }
+          // Fish movement (difficulty scaled by species)
+          const diff = currentFishSpec ? currentFishSpec[2] : 1.0;
+          fgFishTimer -= dt;
+          if (fgFishTimer <= 0) {
+            fgFishTarget = 10 + Math.random() * 190;
+            fgFishTimer = (0.5 + Math.random() * 0.9) / diff;
+          }
+          fgFishY += (fgFishTarget - fgFishY) * Math.min(1, dt * 2.4 * diff);
+          const overlap = (fgFishY >= fgBarY - 6 && fgFishY <= fgBarY + 54);
+          fgProg += (overlap ? 26 : -22) * dt;
+          fgBarEl.style.bottom = fgBarY + "px";
+          fgFishEl.style.bottom = fgFishY + "px";
+          fgProgEl.style.height = Math.max(0, Math.min(100, fgProg)) + "%";
+          if (fgProg >= 100) {
+            const kg = (currentFishSpec[1] + Math.random() * 1.1).toFixed(1);
+            const nowStr = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+            caughtBag.push({ name: currentFishSpec[0], kg, time: nowStr });
+            stopFishing();
+            fishHud.textContent = `🎉 Yakaladın: ${currentFishSpec[0]} (${kg} kg)! Çanta [C] (${caughtBag.length})`;
+          } else if (fgProg <= 0) {
+            stopFishing();
+            fishHud.textContent = `💨 Balık kaçtı! Çanta [C] (${caughtBag.length})`;
           }
         }
 
-        // Center raycast for interactive room prompt
+        // Contextual prompt (hidden when idle so screen stays clean like a game)
         rayHUD.setFromCamera(new THREE.Vector2(0, 0), camera);
         const hits = rayHUD.intersectObjects(clickTargets);
         hoveredTarget = hits.length && hits[0].distance < 12 ? hits[0].object : null;
-        const posStr = `X:${playerRig.position.x.toFixed(1)} Y:${playerRig.position.y.toFixed(1)} Z:${playerRig.position.z.toFixed(1)}`;
-        const modeLabel = renderer.xr.isPresenting ? "VR" : camMode.toUpperCase();
         const onBridge = Math.abs(playerRig.position.x) < 3.5 && Math.abs(playerRig.position.z + 15) < 4.5;
-        hudEl.textContent = hoveredTarget
-          ? `Mod: ${modeLabel} | ${posStr} | Hedef: ${hoveredTarget.userData.label} [Tıkla / E]`
-          : (onBridge ? `Mod: ${modeLabel} | 🌉 Köprüdesin! Balık tutmak için [H]` : `Mod: ${modeLabel} | ${posStr}`);
+        if (hoveredTarget) {
+          hudEl.style.display = "block";
+          hudEl.textContent = `${hoveredTarget.userData.label} [E]`;
+        } else if (onBridge && fishState === "idle") {
+          hudEl.style.display = "block";
+          hudEl.textContent = "🌉 Köprüdesin • Olta At [H]";
+        } else {
+          hudEl.style.display = "none";
+        }
 
         renderer.render(scene, camera);
       }
@@ -2559,6 +2696,35 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                 if self.path == "/api/gui/run-agent":
                     res = run_demo_agent(kernel)
                     self._send_json(200, res)
+                    return
+                if self.path == "/api/gui/agent-chat":
+                    agent_name = data.get("agent", "Asistan Ajan")
+                    question = data.get("question", "Diğer ajanlar ne yapıyor?")
+                    outputs = collect_recent_agent_outputs(kernel, limit=8)
+                    summary_lines = [
+                        f"- {o['owner']} ({o['name']}): {(o.get('content') or o.get('preview') or '').strip()[:260]}"
+                        for o in outputs
+                    ]
+                    prov_cfg = load_ai_providers(kernel.root_dir, mask_keys=False)
+                    provider = prov_cfg.get("active_provider", "ollama")
+                    p_info = prov_cfg.get(provider, {})
+                    model_name = p_info.get("model") or ("qwen2.5:3b" if provider == "ollama" else "gpt-4o-mini")
+                    sys_msg = (
+                        f"Sen distRA Teknoloji Köyü içinde çalışan '{agent_name}' adlı yapay zekâ personelisın. "
+                        "Ekip arkadaşlarının (ajan-kg, ajan-kkl, ajan-uretim-arge, ajan-ihracat, ajan-veri, ajan-robotik, ajan-prototip) "
+                        "gerçek güncel raporları aşağıda verilmiştir. Dosya yolu veya sahte adım UYDURMA; yalnızca bu gerçek raporlara dayanarak "
+                        "kısa, samimi ve net Türkçe ile yanıt ver."
+                    )
+                    user_msg = "Ekip Arkadaşlarının Güncel Raporları:\n" + ("\n".join(summary_lines) or "Henüz rapor yok.") + f"\n\nKullanıcının Sorusu: {question}"
+                    reply = generate_with_provider(
+                        provider=provider,
+                        model=model_name,
+                        prompt=user_msg,
+                        system_prompt=sys_msg,
+                        api_key=p_info.get("api_key", ""),
+                        ollama_url=p_info.get("url", "http://127.0.0.1:11434"),
+                    )
+                    self._send_json(200, {"agent": agent_name, "reply": reply})
                     return
                 if self.path == "/api/gui/run-ollama":
                     cur_id = data.get("current_node_id")
