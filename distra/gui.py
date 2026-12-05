@@ -207,7 +207,7 @@ GUI_HTML = """<!DOCTYPE html>
     function displayName(node) {
       if (!node || !node.name) return "";
       if (node.node_type === "evrak") {
-        return node.name.replace(/\.(txt|md|json|log|csv)$/i, "");
+        return node.name.replace(/\\.(txt|md|json|log|csv)$/i, "");
       }
       return node.name;
     }

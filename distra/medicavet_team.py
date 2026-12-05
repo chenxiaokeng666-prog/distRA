@@ -106,11 +106,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her maddede mutlaka ölçüm sayısı ver (ör. %98.7, pH 6.8, <0.25 EU/mL):\n"
-            "1. HPLC Etken Madde Saflık Oranı (%)\n"
-            "2. Çözelti pH ve Berraklık Testi\n"
-            "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL)\n"
-            "4. 40°C / %75 RH 3 Aylık Hızlandırılmış Stabilite"
+            "Aşağıdaki 4 satırı kendi cümlelerinle gerçek ölçüm değerleriyle doldur (ekstra açıklama yazma):\n"
+            "1. HPLC Etken Madde Saflık Oranı (%): ...\n"
+            "2. Çözelti pH ve Berraklık Testi: ...\n"
+            "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL): ...\n"
+            "4. 40°C / %75 RH 3 Aylık Hızlandırılmış Stabilite: ..."
         ),
     ),
     DepartmentRole(
@@ -136,11 +136,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her maddede somut ülke adı, gün/ton sayısı ver (ör. Azerbaycan, Irak, Sırbistan, 14 gün):\n"
-            "1. Hedef Bölgeler ve Öncelikli Ülkeler (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika)\n"
-            "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD) Durumu\n"
-            "3. Soğuk Zincir (2-8°C / 15-25°C) Lojistik ve Gümrük Süresi\n"
-            "4. Etken Madde (API) İthalat Tedarik Miktarı ve Stok Takvimi"
+            "Kurumsal 3. tekil şahısla yalnızca aşağıdaki 4 satırı somut ülke, gün ve tonajla doldur:\n"
+            "1. Hedef Bölgeler ve Öncelikli Ülkeler: ...\n"
+            "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD): ...\n"
+            "3. Soğuk Zincir (2-8°C) Lojistik ve Gümrük Süresi (gün): ...\n"
+            "4. Etken Madde (API) İthalat Miktarı (kg) ve Stok Takvimi: ..."
         ),
     ),
 )
