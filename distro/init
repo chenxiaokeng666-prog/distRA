@@ -1,0 +1,46 @@
+#!/bin/sh
+# distRA PID 1 init — boots directly into the distRA spatial OS shell.
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PYTHONPATH=/opt/distra
+export DISTRA_ROOT=/arazi/world
+
+mkdir -p /proc /sys /dev /tmp /arazi
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+
+# Load virtio block & ext4 modules if modular
+for mod in virtio virtio_ring virtio_pci virtio_blk crc16 mbcache jbd2 crc32c_generic ext4; do
+    modprobe "$mod" 2>/dev/null || true
+done
+
+echo ""
+echo "=========================================="
+echo "   distRA OS (Debian Kernel + Spatial Core)"
+echo "=========================================="
+
+if [ -b /dev/vda ]; then
+    mount -t ext4 /dev/vda /arazi || {
+        echo "[WARN] /dev/vda mount failed; falling back to RAM (/tmp/arazi)"
+        mkdir -p /tmp/arazi
+        mount --bind /tmp/arazi /arazi
+    }
+else
+    echo "[WARN] No /dev/vda disk attached; running in RAM (/arazi)"
+fi
+
+if [ ! -f /arazi/world/registry.db ]; then
+    echo "[distRA] İlk açılış: Arazi ve başlangıç dünyası hazırlanıyor..."
+    python3 -m distra --root /arazi/world --actor egemen init
+fi
+
+echo "[distRA] Oturum başlatılıyor (Oda/Masa kabuğu)..."
+python3 -m distra --root /arazi/world --actor egemen shell
+
+echo "[distRA] Arazi senkronize ediliyor ve sistem kapatılıyor..."
+sync
+umount /arazi 2>/dev/null || true
+umount /proc 2>/dev/null || true
+umount /sys 2>/dev/null || true
+poweroff -f

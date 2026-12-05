@@ -122,6 +122,20 @@ python3 -m unittest discover -s tests -v
 
 ---
 
+## Bootable Debian / QEMU Distro (`distro/`)
+
+Build a minimal Debian Bookworm kernel + `initramfs` image that boots straight into the `distRA` spatial shell (mounting a persistent `arazi.img` disk at `/arazi`) without touching your host OS:
+
+```bash
+# 1. Build vmlinuz + initramfs.cpio.gz inside Podman
+./distro/build_image.sh
+
+# 2. Boot in QEMU/KVM with persistent Arazi disk
+./distro/run_qemu.sh
+```
+
+---
+
 ## Roadmap
 
 - [x] Spatial ontology & strict non-nesting invariants across all 12 types
@@ -129,9 +143,9 @@ python3 -m unittest discover -s tests -v
 - [x] Interactive shell & JSON CLI
 - [x] Role grants (`egemen`, `sahip`, `esya_sahibi`, `ziyaretci`), crown transfer, room board & audit log
 - [x] Standard `stdio` MCP server for AI agents
+- [x] Bootable minimal Debian/QEMU image (`distro/build_image.sh`, `distro/run_qemu.sh`)
 - [ ] Inter-land network protocol (`ulke` / `arazi` federation)
 - [ ] Desktop compositor / GUI driven by `allowed_children_for`
-- [ ] Bootable minimal Debian/QEMU image
 
 ---
 
