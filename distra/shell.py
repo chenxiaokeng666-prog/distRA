@@ -15,6 +15,7 @@ from .gui import DistraGUIServer
 from .kernel import DistraKernel, KernelError, Node
 from .mcp_server import DistraMCPServer
 from .network import DistraNetClient, DistraNetServer, NetworkError
+from .ollama_agent import OllamaError, run_ollama_agent
 from .ontology import NodeType, OntologyError, Role
 
 
@@ -563,6 +564,12 @@ def build_parser() -> argparse.ArgumentParser:
     snd_p.add_argument("remote_url")
     snd_p.add_argument("remote_parent_path")
 
+    # agent (Ollama LLM agent)
+    ag_p = sub.add_parser("agent", help="Yerel Ollama modeli ile otonom AI ajan çalıştır")
+    ag_p.add_argument("task", help="Ajana verilecek görev")
+    ag_p.add_argument("--model", default="qwen2.5:7b")
+    ag_p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+
     parser.add_argument("--strict", action="store_true", help="Zorunlu yetki kontrolünü (ACL) etkinleştir")
 
     return parser
@@ -794,7 +801,25 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Uzak araziye gönderildi: {res['received']['name']}")
             return 0
 
-    except (KernelError, OntologyError, NetworkError) as exc:
+        if args.command == "agent":
+            res = run_ollama_agent(
+                kernel,
+                task=args.task,
+                model=args.model,
+                actor=args.actor,
+                ollama_url=args.ollama_url,
+            )
+            if args.json:
+                _print_json(res)
+            else:
+                for step in res["trace"]:
+                    if step["type"] == "tool":
+                        print(f"[{step['step']}] {step['tool']} -> ok={step['ok']}")
+                    else:
+                        print(f"\n[Ajan Yanıtı]\n{step['content']}")
+            return 0
+
+    except (KernelError, OntologyError, NetworkError, OllamaError) as exc:
         if args.json:
             _print_json({"error": str(exc)})
         else:

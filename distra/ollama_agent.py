@@ -1,0 +1,202 @@
+"""Ollama-powered autonomous AI agent loop for distRA.
+
+Uses pure-stdlib HTTP (`urllib.request`) to talk to a local Ollama server
+(`http://127.0.0.1:11434/api/chat`) with native tool-calling so a local LLM
+can navigate floors/rooms, drop desks, organize binders, and write documents.
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from typing import Any
+
+from .kernel import DistraKernel, KernelError
+from .mcp_server import DistraMCPServer
+from .ontology import OntologyError
+
+SYSTEM_PROMPT = """You are an autonomous AI agent working inside distRA, a spatial OS with NO nested folders.
+Hierarchy: ulke -> arazi -> beylik -> saray/bina -> kat -> oda (session) -> masa/dolap -> klasor -> dosya -> evrak.
+Use the provided distRA tools to inspect locations, join a room, drop a desk if needed, organize files/documents, and post your completion summary on the room board.
+Keep actions concise and finish once the user's task is complete."""
+
+OLLAMA_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_ls",
+            "description": "List spatial items inside a distRA path ('/' for countries).",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_join_room",
+            "description": "Join a room (Oda) and sit at or create a desk (Masa).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "oda_path": {"type": "string"},
+                    "actor": {"type": "string"},
+                    "masa_name": {"type": "string"},
+                    "create_masa": {"type": "boolean"},
+                },
+                "required": ["oda_path", "actor"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_create",
+            "description": "Create a spatial node (bina, kat, oda, masa, dolap, klasor, dosya).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "node_type": {"type": "string"},
+                    "name": {"type": "string"},
+                    "parent_path": {"type": "string"},
+                    "actor": {"type": "string"},
+                },
+                "required": ["node_type", "name", "parent_path", "actor"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_write_evrak",
+            "description": "Write an Evrak document onto a Masa or inside a Dosya.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "parent_path": {"type": "string"},
+                    "evrak_name": {"type": "string"},
+                    "content": {"type": "string"},
+                    "actor": {"type": "string"},
+                },
+                "required": ["parent_path", "evrak_name", "content", "actor"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "distra_post_board",
+            "description": "Post a note or done update on a room's shared board.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "oda_path": {"type": "string"},
+                    "actor": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["note", "task", "done"]},
+                    "content": {"type": "string"},
+                },
+                "required": ["oda_path", "actor", "content"],
+            },
+        },
+    },
+]
+
+
+class OllamaError(RuntimeError):
+    """Raised when Ollama is unreachable or returns an invalid response."""
+
+
+def run_ollama_agent(
+    kernel: DistraKernel,
+    *,
+    task: str,
+    model: str = "qwen2.5:7b",
+    actor: str = "ollama-ajan",
+    ollama_url: str = "http://127.0.0.1:11434",
+    max_steps: int = 8,
+) -> dict[str, Any]:
+    """Run a multi-step Ollama LLM agent inside `kernel` and return its step trace."""
+    mcp = DistraMCPServer(kernel)
+    endpoint = f"{ollama_url.rstrip('/')}/api/chat"
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": f"Aktör adın: {actor}\nGörev: {task}\nÖnce '/' yolunu listeleyerek başla.",
+        },
+    ]
+    trace: list[dict[str, Any]] = []
+
+    for step in range(1, max_steps + 1):
+        payload = {
+            "model": model,
+            "messages": messages,
+            "tools": OLLAMA_TOOLS,
+            "stream": False,
+        }
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.URLError as exc:
+            raise OllamaError(
+                f"Ollama sunucusuna ulaşılamadı ({ollama_url}): {exc}. "
+                "Ollama'nın kurulu ve çalışır olduğundan emin olun (`ollama serve`)."
+            ) from exc
+
+        msg = data.get("message") or {}
+        messages.append(msg)
+        tool_calls = msg.get("tool_calls") or []
+
+        if not tool_calls:
+            final_text = msg.get("content", "")
+            trace.append({"step": step, "type": "final", "content": final_text})
+            return {"actor": actor, "model": model, "trace": trace, "final": final_text}
+
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            tool_name = fn.get("name", "")
+            raw_args = fn.get("arguments") or {}
+            if isinstance(raw_args, str):
+                raw_args = json.loads(raw_args)
+            if "actor" in raw_args and not raw_args["actor"]:
+                raw_args["actor"] = actor
+
+            try:
+                result = mcp._call_tool(tool_name, raw_args)
+                ok = True
+            except (KernelError, OntologyError, KeyError, ValueError) as exc:
+                result = {"error": str(exc)}
+                ok = False
+
+            trace.append(
+                {
+                    "step": step,
+                    "type": "tool",
+                    "tool": tool_name,
+                    "args": raw_args,
+                    "ok": ok,
+                    "result": result,
+                }
+            )
+            messages.append(
+                {
+                    "role": "tool",
+                    "content": json.dumps(result, ensure_ascii=False),
+                }
+            )
+
+    return {
+        "actor": actor,
+        "model": model,
+        "trace": trace,
+        "final": "Maksimum adım sayısına ulaşıldı.",
+    }

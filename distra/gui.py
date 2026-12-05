@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from .kernel import DistraKernel, KernelError
+from .ollama_agent import OllamaError, run_ollama_agent
 from .ontology import NodeType, OntologyError
 
 GUI_HTML = """<!DOCTYPE html>
@@ -80,6 +81,19 @@ GUI_HTML = """<!DOCTYPE html>
   <main>
     <div class="canvas" id="canvas">
       <div class="toolbar" id="toolbar"></div>
+      <div id="agent-trace-box" style="display:none;background:#0e1726;border:1px solid #2563eb;border-radius:10px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#60a5fa;font-size:13px;">Ajan Çalışma Adımları (Tıklayıp İncele)</strong>
+          <button class="crumb" onclick="document.getElementById('agent-trace-box').style.display='none'">Kapat</button>
+        </div>
+        <div id="agent-trace-steps" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        <div id="agent-trace-final" class="hint" style="margin-top:8px;"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <input id="ollama-model" value="qwen2.5:7b" placeholder="Ollama model" style="background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;" />
+        <input id="ollama-task" placeholder="Ollama ajanına görev ver (ör. Odada yeni bir masa at ve özet evrakı yaz)..." style="flex:1;min-width:220px;background:#090d14;color:#e6edf7;border:1px solid #25334a;border-radius:6px;padding:6px 10px;font-size:12px;" />
+        <button class="new-btn" id="run-ollama-btn" style="border-color:#60a5fa;color:#60a5fa;">Ollama ile Çalıştır</button>
+      </div>
       <div id="content"></div>
     </div>
     <aside>
@@ -334,8 +348,53 @@ GUI_HTML = """<!DOCTYPE html>
           headers: { "Content-Type": "application/json" },
           body: "{}"
         });
+        const box = document.getElementById("agent-trace-box");
+        const stepsEl = document.getElementById("agent-trace-steps");
+        const finalEl = document.getElementById("agent-trace-final");
+        stepsEl.innerHTML = "";
+        (res.steps || []).forEach((s, idx) => {
+          const b = document.createElement("button");
+          b.className = "crumb";
+          b.textContent = `${idx + 1}. ${s.label}`;
+          b.onclick = () => load(s.node_id);
+          stepsEl.appendChild(b);
+        });
+        finalEl.textContent = "Ajan ana-oda içine masasını kurdu, ajan-ofisi binasında kat-1/arsiv-odasi/mavi-dolap altında proje evrakını düzenledi.";
+        box.style.display = "block";
         load(res.oda_id);
       } catch (err) { alert(err.message); }
+    };
+
+    document.getElementById("run-ollama-btn").onclick = async () => {
+      const model = document.getElementById("ollama-model").value.trim() || "qwen2.5:7b";
+      const task = document.getElementById("ollama-task").value.trim();
+      if (!task) { alert("Lütfen Ollama ajanına bir görev yazın."); return; }
+      const btn = document.getElementById("run-ollama-btn");
+      btn.textContent = "Ajan düşünüyor...";
+      btn.disabled = true;
+      try {
+        const res = await api("/api/gui/run-ollama", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model, task })
+        });
+        const box = document.getElementById("agent-trace-box");
+        const stepsEl = document.getElementById("agent-trace-steps");
+        const finalEl = document.getElementById("agent-trace-final");
+        stepsEl.innerHTML = (res.trace || []).map(t =>
+          t.type === "tool"
+            ? `<span class="crumb">${t.step}. ${t.tool} (${t.ok ? "OK" : "HATA"})</span>`
+            : `<span class="crumb">${t.step}. Yanıt</span>`
+        ).join("");
+        finalEl.textContent = res.final || "";
+        box.style.display = "block";
+        load(state.current_id);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.textContent = "Ollama ile Çalıştır";
+        btn.disabled = false;
+      }
     };
 
     load(null);
@@ -381,13 +440,13 @@ def run_demo_agent(kernel: DistraKernel, *, agent_name: str = "ajan-mimar") -> d
     dosya = kernel.ensure_node(NodeType.DOSYA, "mimari-rapor", owner=agent_name, parent_id=klasor.id)
 
     # 3. Agent writes documents both in the archive binder and on its desk in ana-oda
-    kernel.write_evrak(
+    evrak_archive = kernel.write_evrak(
         dosya.id,
         "kat-plani.md",
         "# Kat ve Oda Planı\n- ana-oda: aktif oturum\n- arsiv-odasi: düzenli klasörler\n",
         owner=agent_name,
     )
-    kernel.write_evrak(
+    evrak_desk = kernel.write_evrak(
         masa.id,
         "gunluk-ozet.txt",
         "Ajan-Mimar katları gezdi, ajan-ofisi/kat-1/arsiv-odasi düzenlendi ve evraklar yerleştirildi.",
@@ -402,7 +461,21 @@ def run_demo_agent(kernel: DistraKernel, *, agent_name: str = "ajan-mimar") -> d
         kind="done",
         content="Katlar gezildi; ajan-mimar-masasi ve mavi-dolap/proje-klasoru düzenlendi.",
     )
-    return {"agent": agent_name, "oda_id": oda.id, "masa_id": masa.id, "bina_id": bina.id}
+    return {
+        "agent": agent_name,
+        "oda_id": oda.id,
+        "masa_id": masa.id,
+        "bina_id": bina.id,
+        "steps": [
+            {"label": "Oda: ana-oda", "node_id": oda.id},
+            {"label": f"Masa: {masa.name}", "node_id": masa.id},
+            {"label": "Evrak: gunluk-ozet.txt", "node_id": evrak_desk.id},
+            {"label": "Bina: ajan-ofisi", "node_id": bina.id},
+            {"label": "Arşiv Odası", "node_id": arsiv_oda.id},
+            {"label": "Mavi Klasör: proje-klasoru", "node_id": klasor.id},
+            {"label": "Evrak: kat-plani.md", "node_id": evrak_archive.id},
+        ],
+    }
 
 
 def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
@@ -513,8 +586,17 @@ def _make_gui_handler(kernel: DistraKernel) -> type[BaseHTTPRequestHandler]:
                     res = run_demo_agent(kernel)
                     self._send_json(200, res)
                     return
+                if self.path == "/api/gui/run-ollama":
+                    res = run_ollama_agent(
+                        kernel,
+                        task=data["task"],
+                        model=data.get("model", "qwen2.5:7b"),
+                        actor=data.get("actor", "ollama-ajan"),
+                    )
+                    self._send_json(200, res)
+                    return
                 self._send_json(404, {"error": "Not found"})
-            except (KernelError, OntologyError, KeyError, ValueError) as exc:
+            except (KernelError, OntologyError, OllamaError, KeyError, ValueError) as exc:
                 self._send_json(400, {"error": str(exc)})
             except Exception as exc:
                 self._send_json(500, {"error": f"Sunucu hatası: {exc}"})
