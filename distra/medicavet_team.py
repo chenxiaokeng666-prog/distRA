@@ -92,10 +92,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
             "Doğrudan '1.' maddeden başla, her satırı somut değerle doldur (ör. +16 Pa, Lot #H-412, 2.1 ppm, Onaylı):\n"
-            "1. Temiz Oda Pozitif Basınç Farkı (ör. +16 Pa): ...\n"
-            "2. Hammadde Lot İzlenebilirliği (Lot No): ...\n"
-            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (ppm): ...\n"
-            "4. Parti Serbest Bırakma Ön Kararı: ..."
+            "1. Temiz Oda Pozitif Basınç Farkı (Pa)\n"
+            "2. Hammadde Lot İzlenebilirliği (Lot No)\n"
+            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (ppm)\n"
+            "4. Parti Serbest Bırakma Ön Kararı"
         ),
     ),
     DepartmentRole(
@@ -136,12 +136,12 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla; köşeli parantez veya boş yer tutucu kullanmadan somut değer yaz "
-            "(ör. Azerbaycan/Irak/Sırbistan, CTD Modül 1-5 hazır, 12 gün, 250 kg / her ayın 15'i teslim):\n"
-            "1. Hedef Bölgeler ve Öncelikli Ülkeler: ...\n"
-            "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD): ...\n"
-            "3. Soğuk Zincir (2-8°C) Lojistik ve Gümrük Süresi (gün): ...\n"
-            "4. Etken Madde (API) İthalat Miktarı (kg) ve Stok Takvimi: ..."
+            "Doğrudan '1.' maddeden başla; her maddeye tek satır somut değer yaz "
+            "(1: Azerbaycan/Irak/Sırbistan | 2: CTD Modül 1-5 hazır | 3: 7 gün | 4: 250 kg, her ayın 15'i):\n"
+            "1. Hedef Bölgeler ve Öncelikli Ülkeler\n"
+            "2. GMP Sertifikalı İhracat Ruhsat Dosyası (CTD/ACTD)\n"
+            "3. Soğuk Zincir (2-8°C) Lojistik ve Gümrük Süresi (gün)\n"
+            "4. Etken Madde (API) İthalat Miktarı (kg) ve Stok Takvimi"
         ),
     ),
 )
