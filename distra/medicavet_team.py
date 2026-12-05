@@ -52,10 +52,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kkl-masasi",
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
-            "'{oda_path}' odasına '{masa_name}' masasını kurarak katıl. "
-            "Önce '{prev_evrak_path}' evrakını oku. Ardından kendi masana '{evrak_name}' adlı evrakta "
+            "Önceki KG Raporu:\n{prev_content}\n\n"
+            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
             "kanatlı ve büyükbaş enjeksiyonluk çözelti için HPLC, pH ve mikrobiyolojik stabilite test sonuçlarını içeren "
-            "en az 4 maddelik KKL Ar-Ge raporu yaz ve '{oda_path}' panosuna done notu bırak."
+            "4 maddelik KKL Ar-Ge raporu yaz."
         ),
     ),
     DepartmentRole(
@@ -65,10 +65,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="uretim-masasi",
         evrak_name="uretim-recete-notu.txt",
         task_template=(
-            "'{oda_path}' odasına '{masa_name}' masasını kurarak katıl. "
-            "Önce '{prev_evrak_path}' evrakını oku. Ardından kendi masana '{evrak_name}' adlı evrakta "
-            "pilot üretimden seri üretime geçiş için steril dolum, dezenfektan ve yem katkı formülasyon parametrelerini içeren "
-            "en az 4 maddelik Üretim Ar-Ge notu yaz ve '{oda_path}' panosuna done notu bırak."
+            "Önceki KKL Raporu:\n{prev_content}\n\n"
+            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
+            "steril dolum, dezenfektan ve yem katkı formülasyon parametrelerini içeren "
+            "4 maddelik Üretim Ar-Ge notu yaz."
         ),
     ),
     DepartmentRole(
@@ -78,10 +78,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="ihracat-masasi",
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
-            "'{oda_path}' odasına '{masa_name}' masasını kurarak katıl. "
-            "Önce '{prev_evrak_path}' evrakını oku. Ardından kendi masana '{evrak_name}' adlı evrakta "
+            "Önceki Üretim Ar-Ge Notu:\n{prev_content}\n\n"
+            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
             "40+ ülkeye (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika) ihracat ruhsatı ve etken madde ithalat planını içeren "
-            "en az 4 maddelik İhracat-İthalat geliştirme planı yaz ve '{oda_path}' panosuna done notu bırak."
+            "4 maddelik İhracat-İthalat planı yaz."
         ),
     ),
 )
@@ -119,7 +119,7 @@ def run_medicavet_department(
     """Run all 4 Medicavet specialists sequentially with thermal cooldown."""
     room_paths = ensure_medicavet_building(kernel)
     results: list[dict[str, Any]] = []
-    prev_evrak_path = ""
+    prev_content = "(yok)"
 
     for idx, role in enumerate(MEDICAVET_ROLES):
         oda_path = room_paths[role.oda_name]
@@ -127,7 +127,7 @@ def run_medicavet_department(
             oda_path=oda_path,
             masa_name=role.masa_name,
             evrak_name=role.evrak_name,
-            prev_evrak_path=prev_evrak_path,
+            prev_content=prev_content,
         )
         res = run_ollama_agent(
             kernel,
@@ -145,7 +145,7 @@ def run_medicavet_department(
             content = kernel.read_evrak(evrak_node.id)
         except Exception:
             pass
-        prev_evrak_path = evrak_path
+        prev_content = content or "(boş)"
         results.append(
             {
                 "actor": role.actor,
