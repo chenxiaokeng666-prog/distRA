@@ -39,10 +39,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         masa_name="kg-masasi",
         evrak_name="gmp-parti-onay.txt",
         task_template=(
-            "'{oda_path}' odasına '{masa_name}' masasını kurarak katıl. "
-            "Masaya '{evrak_name}' adlı evrakta Medicavet (İTOSB Tuzla veteriner ilaç üreticisi) için "
-            "GMP, ISO 9001 ve ISO 22000 kapsamında en az 4 maddelik gerçekçi bir parti kalite onay raporu yaz. "
-            "Sonra '{oda_path}' panosuna 'KKL Ar-Ge stabilite analizi bekleniyor' diye task bırak."
+            "Zaten '{oda_path}/{masa_name}' masasındasın. "
+            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
+            "evrak_name='{evrak_name}' adlı evrakta Medicavet (İTOSB Tuzla veteriner ilaç üreticisi) için "
+            "GMP, ISO 9001 ve ISO 22000 kapsamında 4 maddelik parti kalite onay raporu yaz."
         ),
     ),
     DepartmentRole(
@@ -53,9 +53,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Önceki KG Raporu:\n{prev_content}\n\n"
-            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
-            "kanatlı ve büyükbaş enjeksiyonluk çözelti için HPLC, pH ve mikrobiyolojik stabilite test sonuçlarını içeren "
-            "4 maddelik KKL Ar-Ge raporu yaz."
+            "Zaten '{oda_path}/{masa_name}' masasındasın. "
+            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
+            "evrak_name='{evrak_name}' adlı evrakta kanatlı ve büyükbaş enjeksiyonluk çözelti için "
+            "HPLC, pH ve mikrobiyolojik stabilite test sonuçlarını içeren 4 maddelik KKL Ar-Ge raporu yaz."
         ),
     ),
     DepartmentRole(
@@ -66,9 +67,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Önceki KKL Raporu:\n{prev_content}\n\n"
-            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
-            "steril dolum, dezenfektan ve yem katkı formülasyon parametrelerini içeren "
-            "4 maddelik Üretim Ar-Ge notu yaz."
+            "Zaten '{oda_path}/{masa_name}' masasındasın. "
+            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
+            "evrak_name='{evrak_name}' adlı evrakta steril dolum, dezenfektan ve yem katkı formülasyon "
+            "parametrelerini içeren 4 maddelik Üretim Ar-Ge notu yaz."
         ),
     ),
     DepartmentRole(
@@ -79,9 +81,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="ihracat-ithalat-plani.txt",
         task_template=(
             "Önceki Üretim Ar-Ge Notu:\n{prev_content}\n\n"
-            "Görev: '{oda_path}' odasına '{masa_name}' masasını kurarak katıl ve masaya '{evrak_name}' adlı evrakta "
-            "40+ ülkeye (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika) ihracat ruhsatı ve etken madde ithalat planını içeren "
-            "4 maddelik İhracat-İthalat planı yaz."
+            "Zaten '{oda_path}/{masa_name}' masasındasın. "
+            "Hemen `distra_write_evrak` aracını çağırarak parent_path='{oda_path}/{masa_name}' üzerine "
+            "evrak_name='{evrak_name}' adlı evrakta 40+ ülkeye (Balkanlar, Ortadoğu, Türk Cumhuriyetleri, Afrika) "
+            "ihracat ruhsatı ve etken madde ithalat planını içeren 4 maddelik İhracat-İthalat planı yaz."
         ),
     ),
 )
