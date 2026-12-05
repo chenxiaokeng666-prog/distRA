@@ -91,11 +91,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="gmp-parti-onay.txt",
         task_template=(
             "Parti: MV-2026-041 (Enjeksiyonluk Antibiyotik, İTOSB Tuzla).\n"
-            "Doğrudan '1.' maddeden başla, her maddede mutlaka sayısal değer ver (ör. +15 Pa, Lot #H-412):\n"
-            "1. Temiz Oda & Basınç Farkı (Pa)\n"
-            "2. Hammadde Lot İzlenebilirliği (Lot No)\n"
-            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma Kontrolü (ppm)\n"
-            "4. Parti Serbest Bırakma Ön Kararı (Onay / Şartlı)"
+            "Doğrudan '1.' maddeden başla, GMP kabul aralıklarına uygun değerler yaz:\n"
+            "1. Temiz Oda & Basınç Farkı (+10..+20 Pa aralığı): ...\n"
+            "2. Hammadde Lot İzlenebilirliği (Lot No): ...\n"
+            "3. ISO 9001 / ISO 22000 Çapraz Bulaşma (< 5 ppm): ...\n"
+            "4. Parti Serbest Bırakma Ön Kararı (Onaylı / Şartlı): ..."
         ),
     ),
     DepartmentRole(
@@ -107,10 +107,10 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
             "Aşağıdaki 4 satırı gerçek ölçüm değerleriyle doldur (ekstra açıklama yazma):\n"
-            "1. HPLC Etken Madde Saflık Oranı (%): ...\n"
-            "2. Çözelti pH ve Berraklık Testi: ...\n"
-            "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL): ...\n"
-            "4. 40°C / %75 RH 3 Aylık Stabilite (kalan etken madde % ve uygunluk): ..."
+            "1. HPLC Etken Madde Saflık Oranı (%98.0 - %101.0): ...\n"
+            "2. Çözelti pH (6.0 - 7.5) ve Berraklık Testi: ...\n"
+            "3. Mikrobiyolojik Sterilite & Endotoksin (< 0.25 EU/mL): ...\n"
+            "4. 40°C / %75 RH 3 Aylık Stabilite (kalan etken madde >= %95): ..."
         ),
     ),
     DepartmentRole(
@@ -121,11 +121,11 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her maddede mutlaka proses sayısı ver (ör. 1.4 bar, 22°C, 180 RPM):\n"
-            "1. 0.22 Mikron Steril Filtrasyon Basınç/Akış (bar / L/dk)\n"
-            "2. Dolum Sıcaklığı (°C) ve Azot Başlık Gazı (% O2)\n"
-            "3. Reaktör Karıştırma Devri (RPM) ve Süresi (dk)\n"
-            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (%)"
+            "Doğrudan '1.' maddeden başla, GMP proses aralıklarına uygun değerler yaz:\n"
+            "1. 0.22 Mikron Steril Filtrasyon (1.0-2.5 bar / 2-5 L/dk): ...\n"
+            "2. Dolum Sıcaklığı (18-25°C) ve Azot Başlık Gazı (< %2 O2): ...\n"
+            "3. Reaktör Karıştırma Devri (150-300 RPM) ve Süresi (dk): ...\n"
+            "4. Hat Dezenfektan (İTOSB CIP/SIP) Dozaj Toleransı (±%5): ..."
         ),
     ),
     DepartmentRole(
