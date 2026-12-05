@@ -106,7 +106,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="kkl-stabilite-raporu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her satırı gerçek ölçüm değerleriyle doldur (ör. %99.4, pH 6.8, <0.15 EU/mL, %97.8 Uygun):\n"
+            "Doğrudan '1.' maddeden başla, her satırı gerçek ölçüm değerleriyle doldur (ör. %99.4, pH 6.8 / Berrak, Steril / <0.15 EU/mL, %97.8 Uygun):\n"
             "1. HPLC Etken Madde Saflık Oranı (%)\n"
             "2. Çözelti pH ve Berraklık Testi\n"
             "3. Mikrobiyolojik Sterilite & Endotoksin (EU/mL)\n"
@@ -121,7 +121,7 @@ MEDICAVET_ROLES: tuple[DepartmentRole, ...] = (
         evrak_name="uretim-recete-notu.txt",
         task_template=(
             "Parti: MV-2026-041 ({prev_brief}).\n"
-            "Doğrudan '1.' maddeden başla, her satırı somut proses değerleriyle doldur (ör. 1.8 bar, 21°C / %0.8 O2, 220 RPM / 45 dk, ±%3):\n"
+            "Doğrudan '1.' maddeden başla, her satırı somut proses değerleriyle doldur (ör. 1.8 bar / 120 L/dk, 21°C / %0.8 O2, 220 RPM / 45 dk, ±%3):\n"
             "1. 0.22 Mikron Steril Filtrasyon (bar / L/dk)\n"
             "2. Dolum Sıcaklığı (°C) ve Azot Başlık Gazı (% O2)\n"
             "3. Reaktör Karıştırma Devri (RPM) ve Süresi (dk)\n"

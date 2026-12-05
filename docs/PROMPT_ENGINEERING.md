@@ -53,3 +53,4 @@ Continuous local AI workflows must protect laptop/desktop GPUs from sustained he
 - **Cycle 9 (T+70m):** Applied the same single-point format examples (`ör. +16 Pa`, `ör. 2.1 ppm`) to `ajan-kg` so lines 1 and 3 are never left blank.
 - **Cycle 10 (T+80m):** Specified `Pozitif Basınç Farkı` for `ajan-kg` and replaced `(ekstra açıklama yazma)` in `ajan-kkl` with a positive stop cue (`4. satırdan sonra dur`) to eliminate trailing meta-notes.
 - **Cycle 11 (T+90m):** Removed trailing `: ...` ellipsis in `ajan-kkl` and `ajan-uretim-arge` (which caused 3B models to echo blank headings) and consolidated examples into a single header line.
+- **Cycle 12 (T+100m):** Aligned 1-to-1 compound example units in `ajan-kkl` (`pH 6.8 / Berrak`, `Steril / <0.15 EU/mL`) and `ajan-uretim-arge` (`1.8 bar / 120 L/dk`) so `qwen2.5:3b` does not shift endotoxin units into the clarity field.
