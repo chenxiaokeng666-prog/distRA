@@ -10,10 +10,18 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 
-# Load virtio block, net, gpu & ext4 modules if modular
-for mod in virtio virtio_ring virtio_pci virtio_blk virtio_net virtio_gpu bochs-drm qxl af_packet crc16 mbcache jbd2 crc32c_generic ext4; do
+# Load virtio, USB/PS2 input, gpu & ext4 modules
+for mod in virtio virtio_ring virtio_pci virtio_blk virtio_net virtio_gpu virtio_input bochs-drm qxl evdev atkbd psmouse xhci_hcd ehci_hcd uhci_hcd usbhid hid_generic af_packet crc16 mbcache jbd2 crc32c_generic ext4; do
     modprobe "$mod" 2>/dev/null || true
 done
+
+# Start udevd so Xorg libinput discovers keyboard, mouse, and USB tablet devices
+mkdir -p /run/udev
+if [ -x /lib/systemd/systemd-udevd ]; then
+    /lib/systemd/systemd-udevd --daemon 2>/dev/null || true
+    udevadm trigger --action=add 2>/dev/null || true
+    udevadm settle --timeout=5 2>/dev/null || true
+fi
 
 # Bring up loopback and QEMU user-mode network interface (eth0)
 ifconfig lo 127.0.0.1 up 2>/dev/null || true

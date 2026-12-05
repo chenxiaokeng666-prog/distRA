@@ -27,8 +27,10 @@ podman exec "${CID}" bash -c '
         ca-certificates \
         xserver-xorg-core \
         xserver-xorg-input-libinput \
+        xserver-xorg-input-evdev \
         xserver-xorg-video-fbdev \
         xserver-xorg-video-vesa \
+        udev \
         xinit \
         openbox \
         chromium \
@@ -64,7 +66,6 @@ podman exec "${CID}" bash -c '
            /lib/modules/${KVER}/kernel/drivers/media \
            /lib/modules/${KVER}/kernel/drivers/infiniband \
            /lib/modules/${KVER}/kernel/drivers/scsi \
-           /lib/modules/${KVER}/kernel/drivers/usb \
            /lib/modules/${KVER}/kernel/drivers/bluetooth \
            /lib/modules/${KVER}/kernel/sound
     depmod "${KVER}" 2>/dev/null || true
