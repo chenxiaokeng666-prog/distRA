@@ -8,6 +8,7 @@ import json
 import os
 import shlex
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +81,135 @@ class DistraShell(cmd.Cmd):
             print(f"[HATA] {exc}")
             return None
 
+    def _resolve_parent_for_completion(
+        self, head: str, *, absolute: bool
+    ) -> tuple[str | None, bool]:
+        """Resolve intermediate path segments for tab-completion.
+
+        Returns `(parent_id, True)` on success (`parent_id=None` means root)
+        or `(None, False)` if any segment cannot be resolved unambiguously.
+        """
+        cursor_id: str | None = None if absolute else self.current_id
+        segments = [part for part in head.split("/") if part]
+
+        for part in segments:
+            if part == ".":
+                if cursor_id is None:
+                    return None, False
+                continue
+            if part == "..":
+                if cursor_id is None:
+                    return None, False
+                try:
+                    cur = self.kernel.get_node(cursor_id)
+                except KernelError:
+                    return None, False
+                cursor_id = cur.parent_id
+                continue
+
+            if ":" in part:
+                type_str, name = part.split(":", 1)
+                try:
+                    ntype = NodeType(type_str)
+                except ValueError:
+                    return None, False
+                match = self.kernel.get_child_by_name(cursor_id, name, ntype)
+                if match is None:
+                    return None, False
+                cursor_id = match.id
+            else:
+                matches = [
+                    c for c in self.kernel.list_children(cursor_id) if c.name == part
+                ]
+                if len(matches) != 1:
+                    return None, False
+                cursor_id = matches[0].id
+
+        return cursor_id, True
+
+    def _complete_path(
+        self, text: str, line: str, begidx: int, endidx: int
+    ) -> list[str]:
+        """Complete a spatial or evrak path argument for readline tab-completion."""
+        if not line:
+            raw_path = text
+            fixed_prefix = ""
+        else:
+            if begidx == 0 and endidx == 0:
+                before_cursor = line
+                effective_begidx = (
+                    len(line) - len(text) if line.endswith(text) else len(line)
+                )
+            else:
+                before_cursor = line[:endidx]
+                effective_begidx = begidx
+
+            i = 0
+            n = len(before_cursor)
+            while i < n and before_cursor[i].isspace():
+                i += 1
+            while i < n and not before_cursor[i].isspace():
+                i += 1
+            while i < n and before_cursor[i].isspace():
+                i += 1
+            arg_start = i
+
+            raw_path = before_cursor[arg_start:]
+            fixed_prefix = (
+                before_cursor[arg_start:effective_begidx]
+                if effective_begidx > arg_start
+                else ""
+            )
+
+        if "/" in raw_path:
+            head, partial = raw_path.rsplit("/", 1)
+            path_prefix = head + "/"
+            parent_id, ok = self._resolve_parent_for_completion(
+                head, absolute=raw_path.startswith("/")
+            )
+            if not ok:
+                return []
+        else:
+            path_prefix = ""
+            partial = raw_path
+            parent_id = self.current_id
+
+        try:
+            children = self.kernel.list_children(parent_id)
+        except (KernelError, OntologyError):
+            return []
+
+        name_counts = Counter(c.name for c in children)
+        candidates: list[str] = []
+
+        if ":" in partial:
+            type_prefix, name_prefix = partial.split(":", 1)
+            for child in children:
+                if (
+                    child.node_type.value == type_prefix
+                    and child.name.startswith(name_prefix)
+                ):
+                    candidates.append(f"{child.node_type.value}:{child.name}")
+        else:
+            for child in children:
+                if name_counts[child.name] > 1:
+                    typed_name = f"{child.node_type.value}:{child.name}"
+                    if child.name.startswith(partial) or typed_name.startswith(partial):
+                        candidates.append(typed_name)
+                elif child.name.startswith(partial):
+                    candidates.append(child.name)
+
+            if partial == ".." and parent_id is not None:
+                candidates.append("../")
+
+        matches: list[str] = []
+        prefix_len = len(fixed_prefix)
+        for cand in candidates:
+            full = path_prefix + cand
+            if full.startswith(fixed_prefix):
+                matches.append(full[prefix_len:])
+        return sorted(set(matches))
+
     # ------------------------------------------------------------------
     # Navigation & Inspection
     # ------------------------------------------------------------------
@@ -110,6 +240,13 @@ class DistraShell(cmd.Cmd):
         self._run_safe(_act)
 
     do_ls = do_bak
+
+    def complete_bak(
+        self, text: str, line: str, begidx: int, endidx: int
+    ) -> list[str]:
+        return self._complete_path(text, line, begidx, endidx)
+
+    complete_ls = complete_bak
 
     def do_yeni(self, arg: str) -> None:
         """Bulunulan yerde (sağ tık -> Yeni gibi) oluşturulabilecek türleri listeler."""
@@ -178,6 +315,13 @@ class DistraShell(cmd.Cmd):
         self._run_safe(_act)
 
     do_cd = do_gir
+
+    def complete_gir(
+        self, text: str, line: str, begidx: int, endidx: int
+    ) -> list[str]:
+        return self._complete_path(text, line, begidx, endidx)
+
+    complete_cd = complete_gir
 
     def do_kimlik(self, arg: str) -> None:
         """Aktif kullanıcıyı/ajanı gösterir veya değiştirir: kimlik <ad> [human|agent]."""
@@ -320,6 +464,11 @@ class DistraShell(cmd.Cmd):
             print(self.kernel.read_evrak(node.id))
 
         self._run_safe(_act)
+
+    def complete_evrak_oku(
+        self, text: str, line: str, begidx: int, endidx: int
+    ) -> list[str]:
+        return self._complete_path(text, line, begidx, endidx)
 
     # ------------------------------------------------------------------
     # Move, Relocate, Delete
